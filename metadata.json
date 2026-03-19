@@ -1,0 +1,9 @@
+{
+  "name": "Ghost OS v15 Atomic",
+  "description": "An AI-native sovereign operating system built on the GhostAtom architecture.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}

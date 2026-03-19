@@ -1,0 +1,20 @@
+id: terminal-app
+label: Terminal
+category: app
+profile: full
+level: L4
+layer: user-apps
+traits: [user-facing, shell, local-first]
+edges: []
+render:
+  surface: desktop
+  componentType: YAML
+anatomy:
+  layout: single-pane
+slots:
+  main:
+    - type: terminal-shell
+      bind: shell.session
+genes:
+  font_size: { value: 13, range: [10, 18], mutationRate: 0.05, isVisual: true }
+  opacity: { value: 0.9, range: [0.5, 1.0], mutationRate: 0.05, isVisual: true }

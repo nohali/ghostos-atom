@@ -1,0 +1,13 @@
+id: test-atom
+label: Test Atom
+category: service
+traits: [test]
+edges: [dependency:signal-bus]
+level: L1
+layer: infra
+profile: slim
+genes:
+  test_gene:
+    value: 10
+    range: [0, 100]
+    mutationRate: 0.1

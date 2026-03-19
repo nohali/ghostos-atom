@@ -1,0 +1,25 @@
+id: notes-app
+label: Notes
+category: app
+profile: full
+level: L4
+layer: user-apps
+traits: [user-facing, text-editor, local-first]
+edges: []
+render:
+  surface: desktop
+  componentType: YAML
+anatomy:
+  layout: split-pane
+slots:
+  sidebar:
+    - type: list
+      bind: notes
+      actions: [create, delete, rename]
+  main:
+    - type: rich-text-editor
+      bind: selectedNote.content
+      toolbar: [bold, italic, heading, code, ai-assist]
+genes:
+  auto_save_interval_ms: { value: 3000, range: [1000, 30000], mutationRate: 0.03 }
+  font_size_scale: { value: 1.0, range: [0.85, 1.3], mutationRate: 0.02, isVisual: true }
