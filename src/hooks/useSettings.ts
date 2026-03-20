@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { GhostAtomRegistry } from '../core/GhostAtomRegistry';
 import { SignalBus } from '../core/SignalBus';
+import { logger } from '../core/logger';
 
 export type SettingsTab = 
   | 'appearance' | 'network' | 'privacy' | 'sovereignty' | 'vault' 
@@ -37,7 +38,7 @@ export const useSettings = () => {
 
   const playSfx = (type: 'click' | 'success' | 'error') => {
     // In a real app, this would trigger an audio atom
-    console.log(`SFX: ${type}`);
+    logger.debug({ type }, 'SFX triggered');
     signalBus.emit({ type: 'ghost:sfx', source: 'settings-app', payload: { type } });
   };
 
@@ -57,7 +58,7 @@ export const useSettings = () => {
   };
 
   const updateKernelConfig = (key: string, value: any) => {
-    console.log(`Updating kernel config: ${key} = ${value}`);
+    logger.info({ key, value }, 'Updating kernel config');
     // Logic to update kernel atom
     playSfx('click');
   };

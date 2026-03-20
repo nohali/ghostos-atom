@@ -1,11 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 import yaml from 'js-yaml';
+import { logger } from '../core/logger';
+import { ManifestPaths } from '../core/manifest/ManifestPaths';
 
-const ATOMS_DIR = path.join(process.cwd(), 'src/config/atoms');
+const ATOMS_DIR = ManifestPaths.ATOMS_DIR;
 
 function atomCensus() {
-  console.log('📊 Ghost OS v15 Atom Census...');
+  logger.info('📊 Ghost OS v15 Atom Census...');
   
   const stats = {
     total: 0,
@@ -43,22 +45,12 @@ function atomCensus() {
         }
         
       } catch (e: any) {
-        console.error(`❌ Error parsing ${file}: ${e.message}`);
+        logger.error({ file, error: e.message }, '❌ Error parsing atom manifest');
       }
     });
   });
 
-  console.log(`\nTotal Atoms: ${stats.total}`);
-  console.log('\nBy Layer:');
-  Object.entries(stats.byLayer).forEach(([l, count]) => console.log(`  ${l.toUpperCase()}: ${count}`));
-  
-  console.log('\nBy Profile:');
-  Object.entries(stats.byProfile).forEach(([p, count]) => console.log(`  ${p}: ${count}`));
-  
-  console.log('\nBy Category:');
-  Object.entries(stats.byCategory).forEach(([c, count]) => console.log(`  ${c}: ${count}`));
-  
-  console.log(`\nOrphans (no dependencies): ${stats.orphans}`);
+  logger.info({ stats }, 'Atom Census Summary');
 }
 
 atomCensus();

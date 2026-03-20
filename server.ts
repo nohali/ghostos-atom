@@ -12,6 +12,8 @@ import { logger } from "./src/core/logger";
 import { generateId } from "lucia";
 import { Argon2id } from "oslo/password";
 import { ManifestValidator } from "./src/core/manifest/Validator";
+import { ManifestIntegrity } from "./src/core/manifest/Integrity";
+import { ManifestPaths } from "./src/core/manifest/ManifestPaths";
 import yaml from "js-yaml";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -36,7 +38,7 @@ async function startServer() {
 
   // Manifest Watcher (Quick Win #2)
   if (process.env.NODE_ENV !== "production") {
-    const watcher = chokidar.watch(path.join(process.cwd(), "src/config"), {
+    const watcher = chokidar.watch(ManifestPaths.CONFIG_DIR, {
       ignored: /(^|[\/\\])\../,
       persistent: true
     });
@@ -46,6 +48,13 @@ async function startServer() {
         logger.debug(`[Manifest Watcher] File changed: ${filePath}`);
         try {
           const content = fs.readFileSync(filePath, "utf8");
+          
+          // Verify lock (Phase 1: Manifest Lock System)
+          if (!ManifestIntegrity.verifyLock(filePath, content)) {
+            logger.error({ filePath }, "❌ Manifest integrity check failed. Unauthorized change detected.");
+            return;
+          }
+
           const manifest = yaml.load(content);
           const result = ManifestValidator.validate(manifest);
           if (!result.valid) {
