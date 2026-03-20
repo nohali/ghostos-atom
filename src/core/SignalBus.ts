@@ -1,5 +1,7 @@
 import { GhostAtom } from '../types/atom';
 import { GhostAtomImpl } from './GhostAtomImpl';
+import Redis from 'ioredis';
+import { logger } from './logger';
 
 export interface Signal {
   type: string;
@@ -15,13 +17,15 @@ export class SignalBus extends GhostAtomImpl {
   private signalQueue: Signal[] = [];
   private batchInterval: number = 16; // 60fps batching
   private timer: any;
+  private redisPub?: Redis;
+  private redisSub?: Redis;
 
   constructor() {
     super({
       id: 'signal-bus',
       label: 'Signal Bus',
       category: 'service',
-      traits: ['boot-critical', 'infra'],
+      traits: ['boot-critical', 'infra', 'distributed'],
       edges: [],
       level: 'L0',
       layer: 'infra',
@@ -35,8 +39,40 @@ export class SignalBus extends GhostAtomImpl {
       mutationRate: 0.05 
     });
 
+    this.initRedis();
     this.activate();
     this.startBatching();
+  }
+
+  private initRedis() {
+    const redisUrl = process.env.REDIS_URL;
+    if (redisUrl) {
+      try {
+        this.redisPub = new Redis(redisUrl);
+        this.redisSub = new Redis(redisUrl);
+
+        this.redisSub.subscribe('ghost-signals', (err) => {
+          if (err) {
+            logger.error(err, 'Failed to subscribe to Redis channel');
+          } else {
+            this.appendJournal('Connected to Redis for distributed signaling');
+          }
+        });
+
+        this.redisSub.on('message', (channel, message) => {
+          if (channel === 'ghost-signals') {
+            try {
+              const signal = JSON.parse(message);
+              this.localBroadcast(signal);
+            } catch (e) {
+              logger.error(e, 'Failed to parse Redis signal');
+            }
+          }
+        });
+      } catch (e) {
+        logger.error(e, 'Redis connection failed, falling back to local-only');
+      }
+    }
   }
 
   public static getInstance(): SignalBus {
@@ -51,7 +87,13 @@ export class SignalBus extends GhostAtomImpl {
       ...signal,
       timestamp: Date.now()
     };
-    this.signalQueue.push(fullSignal);
+
+    if (this.redisPub) {
+      this.redisPub.publish('ghost-signals', JSON.stringify(fullSignal));
+    } else {
+      this.signalQueue.push(fullSignal);
+    }
+    
     this.appendJournal(`Signal emitted: ${fullSignal.type} from ${fullSignal.source}`);
   }
 
@@ -93,19 +135,21 @@ export class SignalBus extends GhostAtomImpl {
 
     // Batch processing for better performance
     for (let i = 0; i < currentBatch.length; i++) {
-      const signal = currentBatch[i];
-      
-      // Broadcast to specific type subscribers
-      const typeSubs = this.subscribers.get(signal.type);
-      if (typeSubs) {
-        typeSubs.forEach(cb => cb(signal));
-      }
+      this.localBroadcast(currentBatch[i]);
+    }
+  }
 
-      // Broadcast to wildcard subscribers
-      const wildcardSubs = this.subscribers.get('*');
-      if (wildcardSubs) {
-        wildcardSubs.forEach(cb => cb(signal));
-      }
+  private localBroadcast(signal: Signal) {
+    // Broadcast to specific type subscribers
+    const typeSubs = this.subscribers.get(signal.type);
+    if (typeSubs) {
+      typeSubs.forEach(cb => cb(signal));
+    }
+
+    // Broadcast to wildcard subscribers
+    const wildcardSubs = this.subscribers.get('*');
+    if (wildcardSubs) {
+      wildcardSubs.forEach(cb => cb(signal));
     }
   }
 

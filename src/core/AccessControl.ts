@@ -1,5 +1,6 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { AuthGateway } from './AuthGateway';
+import { SignalBus } from './SignalBus';
 
 export type Action = 'read' | 'write' | 'delete' | 'admin' | 'execute';
 export type Resource = 'atom' | 'user' | 'system' | 'data' | 'config';
@@ -16,6 +17,7 @@ export interface PermissionContext {
 export class AccessControl extends GhostAtomImpl {
   private static instance: AccessControl;
   private auth: AuthGateway;
+  private signalBus: SignalBus;
 
   private constructor() {
     super({
@@ -29,6 +31,7 @@ export class AccessControl extends GhostAtomImpl {
       level: 'L1'
     });
     this.auth = AuthGateway.getInstance();
+    this.signalBus = SignalBus.getInstance();
   }
 
   public static getInstance(): AccessControl {
@@ -40,7 +43,10 @@ export class AccessControl extends GhostAtomImpl {
 
   public can(action: Action, resource: Resource, context?: PermissionContext): boolean {
     const user = this.auth.getUser();
-    if (!user) return false;
+    if (!user) {
+      this.reportViolation('anonymous', action, resource, 'No user session');
+      return false;
+    }
 
     const sensitivity = context?.sensitivity || 'low';
     const role = user.role as string;
@@ -48,51 +54,60 @@ export class AccessControl extends GhostAtomImpl {
     // ABAC Logic
     this.appendJournal(`Checking permission: ${role} -> ${action} on ${resource} (Sensitivity: ${sensitivity})`);
 
-    // 1. Admin bypass (except for critical system resources if we wanted to be super strict)
-    if (role === 'admin') return true;
+    let allowed = false;
+
+    // 1. Admin bypass
+    if (role === 'admin') allowed = true;
 
     // 2. Critical resources: only admins
-    if (sensitivity === 'critical') return role === 'admin';
+    else if (sensitivity === 'critical') allowed = role === 'admin';
 
     // 3. High sensitivity: admins or specific owners with high trust
-    if (sensitivity === 'high') {
-      if (role === 'admin') return true;
-      if (role === 'user' && context?.ownerId === user.id && action === 'read') return true;
-      return false;
+    else if (sensitivity === 'high') {
+      if (role === 'admin') allowed = true;
+      else if (role === 'user' && context?.ownerId === user.id && action === 'read') allowed = true;
     }
 
     // 4. Standard Role-based rules
-    if (role === 'user') {
-      // Users can read everything low/medium
-      if (action === 'read') return true;
-      
-      // Users can execute atoms they own or low sensitivity ones
-      if (action === 'execute') {
-        if (context?.ownerId === user.id) return true;
-        return sensitivity === 'low';
+    else if (role === 'user') {
+      if (action === 'read') allowed = true;
+      else if (action === 'execute') {
+        allowed = context?.ownerId === user.id || sensitivity === 'low';
       }
-
-      // Users can write to their own resources
-      if (action === 'write') {
-        if (resource === 'data') return true;
-        if (resource === 'atom' && context?.ownerId === user.id) return true;
-        if (resource === 'config' && context?.ownerId === user.id) return true;
+      else if (action === 'write') {
+        if (resource === 'data') allowed = true;
+        else if (resource === 'atom' && context?.ownerId === user.id) allowed = true;
+        else if (resource === 'config' && context?.ownerId === user.id) allowed = true;
       }
-
-      // Users can delete their own resources
-      if (action === 'delete') {
-        return context?.ownerId === user.id && sensitivity !== 'medium';
+      else if (action === 'delete') {
+        allowed = context?.ownerId === user.id && sensitivity !== 'medium';
       }
-
-      return false;
     }
 
-    if (role === 'guest') {
-      // Guests can only read low sensitivity data
-      return action === 'read' && resource === 'data' && sensitivity === 'low';
+    else if (role === 'guest') {
+      allowed = action === 'read' && resource === 'data' && sensitivity === 'low';
     }
 
-    return false;
+    if (!allowed) {
+      this.reportViolation(user.id, action, resource, `Insufficient permissions for role ${role}`);
+    }
+
+    return allowed;
+  }
+
+  private reportViolation(userId: string, action: string, resource: string, reason: string) {
+    this.appendJournal(`SECURITY_VIOLATION: ${userId} -> ${action} on ${resource} (${reason})`);
+    this.signalBus.emit({
+      type: 'security:violation',
+      source: this.id,
+      payload: {
+        userId,
+        action,
+        resource,
+        reason,
+        timestamp: Date.now()
+      }
+    });
   }
 
   public validateTenant(tenantId: string): boolean {
@@ -103,7 +118,7 @@ export class AccessControl extends GhostAtomImpl {
     const isAuthorized = tenantId === userTenantId || user.role === 'admin';
     
     if (!isAuthorized) {
-      this.appendJournal(`Tenant isolation violation: ${user.id} tried to access ${tenantId}`);
+      this.reportViolation(user.id, 'access', 'tenant', `Tenant isolation violation: tried to access ${tenantId}`);
     }
     
     return isAuthorized;

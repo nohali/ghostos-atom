@@ -106,13 +106,10 @@ async function startServer() {
     const userId = generateId(15);
 
     try {
-      db.prepare("INSERT INTO user (id, email, password_hash, name, role) VALUES (?, ?, ?, ?, ?)").run(
-        userId,
-        email,
-        passwordHash,
-        name,
-        "user"
-      );
+      await db.execute({
+        sql: "INSERT INTO user (id, email, password_hash, name, role) VALUES (?, ?, ?, ?, ?)",
+        args: [userId, email, passwordHash, name, "user"]
+      });
 
       const session = await lucia.createSession(userId, {});
       const sessionCookie = lucia.createSessionCookie(session.id);
@@ -134,7 +131,12 @@ async function startServer() {
       return c.json({ message: "Champs manquants" }, 400);
     }
 
-    const user = db.prepare("SELECT * FROM user WHERE email = ?").get(email) as any;
+    const userResult = await db.execute({
+      sql: "SELECT * FROM user WHERE email = ?",
+      args: [email]
+    });
+    const user = userResult.rows[0] as any;
+    
     if (!user) {
       return c.json({ message: "Identifiants invalides" }, 400);
     }
