@@ -1,0 +1,36 @@
+# ══════════════════════════════════════════════════════════════
+# config/genomes/evolution/natural-selection.genome.yaml
+# Controls HOW evolution happens — meta-genes
+# ══════════════════════════════════════════════════════════════
+
+id: natural-selection-engine
+label: Natural Selection
+category: system
+profile: standard
+layer: L2
+traits: [evolution, meta, boot-critical]
+
+genes:
+  ns_enabled:
+    value: 1
+    range: [0, 1]
+    mutationRate: 0
+    description: "Master switch for natural selection."
+
+  ns_cycle_interval_ms:
+    value: 60000
+    range: [10000, 300000]
+    mutationRate: 0.02
+    description: "Evaluation cycle interval."
+
+  ns_elite_threshold:
+    value: 0.90
+    range: [0.80, 0.98]
+    mutationRate: 0.03
+    description: "Fitness >= this → PROMOTE."
+
+  ns_extinct_threshold:
+    value: 0.30
+    range: [0.10, 0.50]
+    mutationRate: 0.03
+    description: "Fitness < this → EXTINCT (or PROTECT if boot-critical)."

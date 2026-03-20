@@ -17,6 +17,8 @@ export class GhostAtomImpl implements GhostAtom {
   level: any;
   layer: string;
   profile: AtomProfile;
+  tenantId?: string;
+  metadata?: any;
 
   // State
   status: 'DECLARED' | 'REGISTERED' | 'IDLE' | 'ACTIVE' | 'SUSPENDED' | 'DISPOSED' = 'DECLARED';
@@ -53,6 +55,8 @@ export class GhostAtomImpl implements GhostAtom {
     this.level = identity.level;
     this.layer = identity.layer;
     this.profile = identity.profile;
+    this.tenantId = identity.tenantId;
+    this.metadata = identity.metadata;
     
     // Initialize required subsystems
     this.journal = new AtomJournal(this.profile === 'slim' ? 50 : 200);
@@ -180,8 +184,12 @@ export class GhostAtomImpl implements GhostAtom {
 
   setGene(id: string, value: any) {
     if (this.genome) {
-      this.genome.setGene(id, value);
-      this.appendJournal(`Gene ${id} set to ${value}`);
+      if (typeof value === 'object' && value.range && value.mutationRate !== undefined) {
+        this.genome.registerGene(id, value);
+      } else {
+        this.genome.setGene(id, value);
+      }
+      this.appendJournal(`Gene ${id} set to ${JSON.stringify(value)}`);
       
       // Sync with cortex if applicable
       if (this.cortex) {
@@ -192,6 +200,14 @@ export class GhostAtomImpl implements GhostAtom {
         }
       }
       
+      this.notify();
+    }
+  }
+
+  registerGene(id: string, gene: any) {
+    if (this.genome) {
+      this.genome.registerGene(id, gene);
+      this.appendJournal(`Gene ${id} registered: ${JSON.stringify(gene)}`);
       this.notify();
     }
   }
@@ -230,7 +246,8 @@ export class GhostAtomImpl implements GhostAtom {
       metrics: this.metrics.getSnapshot(),
       fitness: this.fitness,
       genes: this.genome?.genes || {},
-      journal: this.journal.getAll()
+      journal: this.journal.getAll(),
+      metadata: this.metadata
     };
   }
 }

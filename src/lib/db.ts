@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import path from "path";
 
 const db = new Database("ghost-os.db");
+db.pragma('journal_mode = WAL');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS user (

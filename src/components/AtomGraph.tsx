@@ -130,6 +130,33 @@ export const AtomGraph: React.FC<AtomGraphProps> = ({ atoms }) => {
       .attr('marker-end', 'url(#arrowhead)')
       .attr('stroke-dasharray', d => d.type === 'data-flow' ? '4,4' : d.type === 'observer' ? '2,2' : 'none');
 
+    // Data flow particles
+    const particles = container.append('g')
+      .selectAll('circle')
+      .data(links.filter(l => l.type === 'data-flow' || l.type === 'dependency'))
+      .join('circle')
+      .attr('r', 2)
+      .attr('fill', d => d.type === 'data-flow' ? 'var(--phantom-purple)' : 'var(--ghost-blue)')
+      .attr('opacity', 0.8);
+
+    function animateParticles() {
+      particles
+        .transition()
+        .duration(d => 1000 + Math.random() * 2000)
+        .ease(d3.easeLinear)
+        .attrTween('transform', function(d) {
+          const source = d.source as any;
+          const target = d.target as any;
+          return function(t) {
+            const x = source.x + (target.x - source.x) * t;
+            const y = source.y + (target.y - source.y) * t;
+            return `translate(${x},${y})`;
+          };
+        })
+        .on('end', animateParticles);
+    }
+    animateParticles();
+
     link.append('title')
       .text(d => `Type: ${d.type}\nSource: ${d.source}\nTarget: ${d.target}`);
 
@@ -258,7 +285,9 @@ export const AtomGraph: React.FC<AtomGraphProps> = ({ atoms }) => {
       event.subject.fy = null;
     }
 
-    return () => simulation.stop();
+    return () => {
+      simulation.stop();
+    };
   }, [filteredAtoms, selectedNodeId]);
 
   return (

@@ -23,7 +23,7 @@ export class FinderAtom extends GhostAtomImpl {
       id: 'finder-service',
       label: 'Finder Service',
       category: 'service',
-      traits: ['user-facing', 'file-system', 'local-first'],
+      traits: ['user-facing', 'file-system', 'local-first', 'searchable'],
       edges: [],
       level: 'L1',
       layer: 'data',
@@ -47,5 +47,22 @@ export class FinderAtom extends GhostAtomImpl {
     this.currentPath = path;
     this.appendJournal(`Navigated to: ${path}`);
     this.updateUIState({ path: this.currentPath });
+  }
+
+  public async search(query: string) {
+    const q = query.toLowerCase();
+    const results = this.files
+      .filter(f => f.name.toLowerCase().includes(q))
+      .map(f => {
+        return {
+          id: `file:${f.name}`,
+          title: f.name,
+          excerpt: `${f.type === 'directory' ? 'Dossier' : 'Fichier'} - ${f.size || ''}`,
+          category: 'file',
+          score: 0.7,
+          metadata: { name: f.name, type: f.type }
+        };
+      });
+    return results;
   }
 }

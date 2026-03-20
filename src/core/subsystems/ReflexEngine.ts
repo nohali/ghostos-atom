@@ -26,34 +26,54 @@ export class ReflexEngine extends GhostAtomImpl {
     return ReflexEngine.instance;
   }
 
-  public async execute(input: { intent: string; query: string }): Promise<string> {
-    const { intent, query } = input;
-    const text = query.toLowerCase();
-
-    this.appendJournal(`Executing reflex for intent: ${intent}`);
-
-    switch (intent) {
-      case 'reflex:open-app': {
-        const appName = text.replace(/ouvre|open|lance/g, '').trim();
+  private patterns: { regex: RegExp; handler: (match: RegExpMatchArray, text: string) => Promise<string> }[] = [
+    {
+      regex: /^(?:ouvre|open|lance)\s+(.+)$/i,
+      handler: async (match) => {
+        const appName = match[1].trim();
         this.signalBus.emit({ type: 'ghost:app:open', source: this.id, payload: { name: appName } });
         return `Ouverture de l'application : ${appName}`;
       }
-      case 'reflex:close-app': {
-        const appName = text.replace(/ferme|close/g, '').trim();
+    },
+    {
+      regex: /^(?:ferme|close)\s+(.+)$/i,
+      handler: async (match) => {
+        const appName = match[1].trim();
         this.signalBus.emit({ type: 'ghost:app:close', source: this.id, payload: { name: appName } });
         return `Fermeture de l'application : ${appName}`;
       }
-      case 'reflex:time':
-        return `Il est ${new Date().toLocaleTimeString('fr-FR')}`;
-      case 'reflex:date':
-        return `Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`;
-      case 'reflex:navigate': {
-        const view = text.replace(/va à|go to/g, '').trim();
+    },
+    {
+      regex: /^(?:quelle heure est-il|time|heure)$/i,
+      handler: async () => `Il est ${new Date().toLocaleTimeString('fr-FR')}`
+    },
+    {
+      regex: /^(?:quelle est la date|date|jour)$/i,
+      handler: async () => `Nous sommes le ${new Date().toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}`
+    },
+    {
+      regex: /^(?:va à|go to)\s+(.+)$/i,
+      handler: async (match) => {
+        const view = match[1].trim();
         this.signalBus.emit({ type: 'ghost:view:navigate', source: this.id, payload: { view } });
         return `Navigation vers : ${view}`;
       }
-      default:
-        return "Commande locale non reconnue.";
     }
+  ];
+
+  public async execute(input: { intent: string; query: string }): Promise<string> {
+    const { query } = input;
+    const text = query.trim();
+
+    this.appendJournal(`Executing reflex for query: ${text}`);
+
+    for (const pattern of this.patterns) {
+      const match = text.match(pattern.regex);
+      if (match) {
+        return await pattern.handler(match, text);
+      }
+    }
+
+    return "Commande locale non reconnue.";
   }
 }

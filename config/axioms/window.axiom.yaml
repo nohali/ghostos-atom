@@ -1,0 +1,40 @@
+id: axiom:window
+label: Window Management Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:window, chrome, core]
+
+children:
+  - id: "axiom:window:snap-left"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, window, tiling]
+    metadata:
+      action: TILE_WINDOW
+      signal: "SIG_WINDOW_SNAP"
+      risk: low
+      params: { position: "left" }
+      intents:
+        fr: ["ancre à gauche", "snap gauche", "moitié gauche"]
+        en: ["snap left", "tile left", "half left"]
+      patterns_fr: ["^(?:ancre|snap|colle)\\s+(?:à\\s+)?gauche$", "^moitié\\s+gauche$"]
+      patterns_en: ["^(?:snap|tile)\\s+left$", "^half\\s+left$", "^left\\s+half$"]
+      entities: { position: "left" }
+
+  - id: "axiom:window:mission-control"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, window, navigation]
+    metadata:
+      action: MISSION_CONTROL
+      signal: "SIG_MISSION_CONTROL"
+      risk: low
+      intents:
+        fr: ["mission control", "exposé", "toutes les fenêtres", "vue d'ensemble"]
+        en: ["mission control", "expose", "show all windows", "overview"]
+      patterns_fr: ["^(?:mission\\s+control|exposé|vue\\s+d'ensemble)$", "^toutes\\s+les\\s+fenêtres$"]
+      patterns_en: ["^(?:mission\\s+control|expose|overview)$", "^show\\s+all\\s+windows$"]
+      entities: {}

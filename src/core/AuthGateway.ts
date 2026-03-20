@@ -1,16 +1,19 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
+import { TenantAtom } from './TenantAtom';
 
 export interface User {
   id: string;
   email: string;
   name: string;
   role: 'admin' | 'user' | 'guest';
+  tenantId?: string;
 }
 
 export class AuthGateway extends GhostAtomImpl {
   private static instance: AuthGateway;
   private user: User | null = null;
   private isAuthenticated: boolean = false;
+  private tenantService: TenantAtom;
 
   private constructor() {
     super({
@@ -23,6 +26,7 @@ export class AuthGateway extends GhostAtomImpl {
       edges: [],
       level: 'L1'
     });
+    this.tenantService = TenantAtom.getInstance();
   }
 
   public static getInstance(): AuthGateway {
@@ -30,6 +34,22 @@ export class AuthGateway extends GhostAtomImpl {
       AuthGateway.instance = new AuthGateway();
     }
     return AuthGateway.instance;
+  }
+
+  private updateTenant(user: User | null) {
+    if (user?.tenantId) {
+      this.tenantService.setTenant({
+        id: user.tenantId,
+        name: user.tenantId === 'getlood' ? 'GETLOOD' : 'PME Client',
+        domain: `${user.tenantId}.ghost-os.fr`,
+        quota: {
+          maxAtoms: 5000,
+          maxStorageMb: 100,
+          aiTierLimit: 'T4'
+        },
+        features: ['ai-premium', 'sync-cloud']
+      });
+    }
   }
 
   async checkSession(): Promise<boolean> {
@@ -40,6 +60,7 @@ export class AuthGateway extends GhostAtomImpl {
         if (data.user) {
           this.user = data.user;
           this.isAuthenticated = true;
+          this.updateTenant(this.user);
           this.notify();
           return true;
         }
@@ -63,6 +84,7 @@ export class AuthGateway extends GhostAtomImpl {
         const data = await response.json();
         this.user = data.user;
         this.isAuthenticated = true;
+        this.updateTenant(this.user);
         this.appendJournal(`Compte créé pour ${this.user?.name}`);
         this.notify();
         return true;
@@ -90,6 +112,7 @@ export class AuthGateway extends GhostAtomImpl {
         const data = await response.json();
         this.user = data.user;
         this.isAuthenticated = true;
+        this.updateTenant(this.user);
         this.appendJournal(`Connexion réussie pour ${this.user?.name}`);
         this.notify();
         return true;

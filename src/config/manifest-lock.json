@@ -1,0 +1,8 @@
+{
+  "apps/notes.app.yaml": "e50a47d0c1307409387fd8e0972cb250358337c0cebe3acd96e1367889777219",
+  "apps/terminal.app.yaml": "58aea4b6a1fe0f38bfe4c95c59bb974a83ce8e638b81e125b16b29748bb0c767",
+  "atoms/apps/mail.app.yaml": "93b44e05b0a3e8d7c5d22a8081ae8980667bd33b41e96c8aa39271a66bb12802",
+  "atoms/apps/notes.app.yaml": "fd6442021535283c72e88e00f90fa538a889c1003641e7d4f78dba37c9b4fcae",
+  "atoms/apps/terminal.app.yaml": "41f126a0dd90bb04c648dab11805d449d591e096411e42fde97c975d0e104061",
+  "atoms/test.atom.yaml": "57eac28bf199471e1708a64fc4e94e80da442ed6fa90d884ddbd9f1963f81798"
+}

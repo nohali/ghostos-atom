@@ -1,0 +1,23 @@
+id: axiom:timer
+label: Timer & Utilities Axioms
+category: system
+profile: slim
+layer: L1
+traits: [axiom, domain:timer, utility]
+
+children:
+  - id: "axiom:timer:set"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, timer]
+    metadata:
+      action: TIMER_SET
+      signal: "SIG_TIMER_SET"
+      risk: low
+      intents:
+        fr: ["minuteur {n} {unit}", "timer {n} {unit}", "rappel dans {n} {unit}"]
+        en: ["timer {n} {unit}", "set timer {n} {unit}", "remind me in {n} {unit}"]
+      patterns_fr: ["^(?:minuteur|timer|rappel\\s+dans)\\s+(\\d+)\\s*(min|minutes?|sec|secondes?|h|heures?)$"]
+      patterns_en: ["^(?:(?:set\\s+)?timer|remind\\s+me\\s+in)\\s+(\\d+)\\s*(min|minutes?|sec|seconds?|h|hours?)$"]
+      entities: { duration: "$1", unit: "$2" }

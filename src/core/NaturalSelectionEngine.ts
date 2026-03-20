@@ -1,10 +1,12 @@
 import { GhostAtomRegistry } from './GhostAtomRegistry';
 import { GhostAtom } from '../types/atom';
+import { EVOLUTION } from '../constants/system';
+import { logger } from './logger';
 
 export class NaturalSelectionEngine {
   private static instance: NaturalSelectionEngine;
   private registry: GhostAtomRegistry;
-  private cycleInterval: number = 60000; // 60s
+  private cycleInterval: number = EVOLUTION.DEFAULT_CYCLE_INTERVAL_MS;
   private timer: any;
 
   private constructor() {
@@ -21,7 +23,7 @@ export class NaturalSelectionEngine {
   public start() {
     if (this.timer) return;
     this.timer = setInterval(() => this.runCycle(), this.cycleInterval);
-    console.log('Natural Selection Engine started.');
+    logger.info('Natural Selection Engine started.');
   }
 
   public stop() {
@@ -32,10 +34,10 @@ export class NaturalSelectionEngine {
   }
 
   private calculateAverageFitness(atoms: GhostAtom[]): number {
-    const evolvable = atoms.filter(a => a.profile !== 'slim');
-    if (evolvable.length === 0) return 1.0;
-    const sum = evolvable.reduce((acc, a) => acc + (a.fitness || 0), 0);
-    return sum / evolvable.length;
+    const evolvableAtoms = atoms.filter(atom => atom.profile !== 'slim');
+    if (evolvableAtoms.length === 0) return 1.0;
+    const totalFitness = evolvableAtoms.reduce((sum, atom) => sum + (atom.fitness || 0), 0);
+    return totalFitness / evolvableAtoms.length;
   }
 
   private takeSnapshot(atoms: GhostAtom[]): Map<string, { fitness: number; genes: any }> {
@@ -52,7 +54,7 @@ export class NaturalSelectionEngine {
   }
 
   private rollback(snapshot: Map<string, { fitness: number; genes: any }>) {
-    console.warn('⚠️ ROLLING BACK Natural Selection cycle: Average fitness dropped > 20%');
+    logger.warn({ threshold: EVOLUTION.ROLLBACK_THRESHOLD }, `⚠️ ROLLING BACK Natural Selection cycle: Average fitness dropped too much`);
     for (const [id, data] of snapshot.entries()) {
       const atom = this.registry.tryResolve(id);
       if (atom) {
@@ -72,7 +74,7 @@ export class NaturalSelectionEngine {
     const oldAvgFitness = this.calculateAverageFitness(atoms);
     const snapshot = this.takeSnapshot(atoms);
     
-    console.log(`Running Natural Selection cycle for ${atoms.length} atoms... (Avg Fitness: ${oldAvgFitness.toFixed(2)})`);
+    logger.debug({ atomCount: atoms.length, avgFitness: oldAvgFitness.toFixed(2) }, 'Running Natural Selection cycle');
 
     for (const atom of atoms) {
       if (atom.profile === 'slim') continue; // Slim atoms don't evolve
@@ -80,21 +82,21 @@ export class NaturalSelectionEngine {
       const fitness = atom.fitness || 0;
       const isBootCritical = atom.traits.includes('boot-critical');
 
-      if (fitness >= 0.9) {
+      if (fitness >= EVOLUTION.PROMOTION_THRESHOLD) {
         // PROMOTE: snapshot = template de référence
         (atom as any).promote();
-      } else if (fitness >= 0.3) {
-        // MUTATE: rate = 0.1 + (1 - fitness) × 0.5
-        const mutationRate = 0.1 + (1 - fitness) * 0.5;
+      } else if (fitness >= EVOLUTION.MUTATION_THRESHOLD) {
+        // MUTATE: rate = base + (1 - fitness) × multiplier
+        const mutationRate = EVOLUTION.BASE_MUTATION_RATE + (1 - fitness) * EVOLUTION.MUTATION_RATE_MULTIPLIER;
         if (Math.random() < mutationRate) {
           atom.mutate();
         }
       } else {
-        // fitness < 0.3
+        // fitness < threshold
         if (isBootCritical) {
-          // PROTECT: mutation plafonnée 0.2, JAMAIS extinct
+          // PROTECT: mutation plafonnée, JAMAIS extinct
           atom.appendJournal('PROTECT: Low fitness but boot-critical.');
-          if (Math.random() < 0.2) {
+          if (Math.random() < EVOLUTION.PROTECTED_MUTATION_RATE) {
             atom.mutate();
           }
         } else {
@@ -112,7 +114,7 @@ export class NaturalSelectionEngine {
             (atom as any).cloneGenomeFrom(bestAtom);
           } else {
             // If no better atom in category, try to find ANY high-fitness atom
-            const highFitnessAtoms = atoms.filter(a => a.fitness >= 0.9 && a.profile !== 'slim');
+            const highFitnessAtoms = atoms.filter(a => a.fitness >= EVOLUTION.PROMOTION_THRESHOLD && a.profile !== 'slim');
             if (highFitnessAtoms.length > 0) {
               const template = highFitnessAtoms[Math.floor(Math.random() * highFitnessAtoms.length)];
               atom.appendJournal(`No better peer found. Cloning from high-fitness template: ${template.id}`);
@@ -125,9 +127,9 @@ export class NaturalSelectionEngine {
 
     // Post-cycle validation
     const newAvgFitness = this.calculateAverageFitness(atoms);
-    console.log(`Cycle complete. New Avg Fitness: ${newAvgFitness.toFixed(2)}`);
+    logger.debug({ newAvgFitness: newAvgFitness.toFixed(2) }, 'Cycle complete');
 
-    if (newAvgFitness < oldAvgFitness * 0.8) {
+    if (newAvgFitness < oldAvgFitness * EVOLUTION.ROLLBACK_THRESHOLD) {
       this.rollback(snapshot);
     }
   }
@@ -142,9 +144,9 @@ export class NaturalSelectionEngine {
     const atoms = this.registry.getAll();
     const avgFitness = this.calculateAverageFitness(atoms);
     const evolvable = atoms.filter(a => a.profile !== 'slim');
-    const highFitness = evolvable.filter(a => a.fitness >= 0.9).length;
-    const lowFitness = evolvable.filter(a => a.fitness < 0.3).length;
-    const critical = evolvable.filter(a => a.traits.includes('boot-critical') && a.fitness < 0.3).length;
+    const highFitness = evolvable.filter(a => a.fitness >= EVOLUTION.PROMOTION_THRESHOLD).length;
+    const lowFitness = evolvable.filter(a => a.fitness < EVOLUTION.MUTATION_THRESHOLD).length;
+    const critical = evolvable.filter(a => a.traits.includes('boot-critical') && a.fitness < EVOLUTION.MUTATION_THRESHOLD).length;
 
     return {
       avgFitness,
@@ -156,3 +158,4 @@ export class NaturalSelectionEngine {
     };
   }
 }
+

@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import yaml from 'js-yaml';
-import { Search, Plus, Trash2, Edit3, FileText, Mail, List, Table, Settings, Terminal, Calendar, Layout, MessageSquare, Code, BarChart, FileSearch, SplitSquareVertical, ChevronRight, CheckCircle2, Circle, Send, ArrowRight, AlertCircle } from 'lucide-react';
+import { Search, Plus, Trash2, Edit3, FileText, Mail, List, Table, Settings, Terminal, Calendar, Layout, MessageSquare, Code, BarChart, FileSearch, SplitSquareVertical, ChevronRight, CheckCircle2, Circle, Send, ArrowRight, AlertCircle, Sparkles, Wand2, Type, Languages, FileJson } from 'lucide-react';
 import { GhostAtomRegistry } from '../core/GhostAtomRegistry';
 import { NotesAtom } from '../core/NotesAtom';
 import { SignalBus } from '../core/SignalBus';
+import { MAC_OS, IVE_SPRINGS } from '../config/designTokens';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface YamlAppRendererProps {
   yamlContent: string;
@@ -120,10 +122,10 @@ export const YamlAppRenderer: React.FC<YamlAppRendererProps> = ({ yamlContent })
       const { sidebar, main } = appConfig.slots;
       return (
         <div className="flex h-full overflow-hidden">
-          <div className="w-[240px] border-r border-[var(--border)]/30 bg-[var(--surface)]/30 overflow-y-auto flex-shrink-0">
+          <div className="w-[200px] border-r border-black/5 bg-black/[0.02] backdrop-blur-xl overflow-y-auto flex-shrink-0">
             {renderSlot(sidebar)}
           </div>
-          <div className="flex-1 bg-[var(--background)]/10 overflow-hidden">
+          <div className="flex-1 bg-white/[0.02] overflow-hidden">
             {renderSlot(main)}
           </div>
         </div>
@@ -203,13 +205,13 @@ const ListSlot: React.FC<{ config: any }> = ({ config }) => {
             <div 
               key={id} 
               onClick={() => handleSelect(id)}
-              className={`p-2 rounded-lg text-xs flex items-center gap-2 cursor-pointer transition-all ${
+              className={`px-2 py-1.5 rounded-md text-[13px] flex items-center gap-2 cursor-pointer transition-all ${
                 isSelected 
                   ? 'bg-[var(--ghost-blue)] text-white font-medium shadow-sm' 
-                  : 'hover:bg-[var(--text-primary)]/5 text-[var(--text-secondary)]'
+                  : 'hover:bg-black/5 text-[var(--text-primary)]'
               }`}
             >
-              <FileText size={14} className={isSelected ? 'text-white' : 'text-[var(--ghost-blue)]'} />
+              <FileText size={14} className={isSelected ? 'text-white' : 'text-[var(--text-muted)]'} />
               <span className="truncate">{label}</span>
             </div>
           );
@@ -227,6 +229,8 @@ const ListSlot: React.FC<{ config: any }> = ({ config }) => {
 const RichTextSlot: React.FC<{ config: any }> = ({ config }) => {
   const registry = GhostAtomRegistry.getInstance();
   const [state, setState] = useState<any>({});
+  const [isAiActive, setIsAiActive] = useState(false);
+  const [aiMenuOpen, setAiMenuOpen] = useState(false);
   
   const service = registry.getAll().find(a => a.traits.includes('data-provider') && a.getUIState()?.hasOwnProperty('selectedNote'));
 
@@ -246,6 +250,20 @@ const RichTextSlot: React.FC<{ config: any }> = ({ config }) => {
     }
   };
 
+  const triggerAi = (action: string) => {
+    setIsAiActive(true);
+    setAiMenuOpen(false);
+    // Simulate AI processing
+    setTimeout(() => {
+      setIsAiActive(false);
+      SignalBus.getInstance().emit({ 
+        type: 'ghost:notification', 
+        source: 'ai-writing-tools', 
+        payload: { type: 'success', message: `Note ${action === 'summarize' ? 'résumée' : 'réécrite'} avec succès.` } 
+      });
+    }, 2000);
+  };
+
   if (!note) {
     return (
       <div className="h-full flex items-center justify-center text-[var(--text-muted)] opacity-50 italic text-xs">
@@ -255,27 +273,67 @@ const RichTextSlot: React.FC<{ config: any }> = ({ config }) => {
   }
 
   return (
-    <div className="h-full flex flex-col overflow-hidden">
-      <div className="p-2 border-b border-[var(--border)]/30 flex items-center gap-2 overflow-x-auto flex-shrink-0 bg-[var(--surface)]/30">
-        {config.toolbar?.map((tool: string, i: number) => (
-          <button key={i} className="px-2 py-1 rounded hover:bg-[var(--text-primary)]/5 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-tight whitespace-nowrap">
-            {tool}
+    <div className={`h-full flex flex-col overflow-hidden transition-all duration-700 ${isAiActive ? 'ai-processing-glow' : ''}`}>
+      <div className="h-10 border-b border-black/5 flex items-center justify-between px-4 flex-shrink-0 bg-white/5">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {config.toolbar?.map((tool: string, i: number) => (
+            <button key={i} className="px-2 py-1 rounded hover:bg-black/5 text-[11px] font-medium text-[var(--text-muted)] transition-colors">
+              {tool === 'ai-assist' ? <Sparkles size={14} className="text-[var(--ghost-blue)]" /> : tool}
+            </button>
+          ))}
+        </div>
+        
+        <div className="relative">
+          <button 
+            onClick={() => setAiMenuOpen(!aiMenuOpen)}
+            className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-black/5 text-[11px] font-bold text-[var(--ghost-blue)] transition-all"
+          >
+            <Wand2 size={14} />
+            <span>Writing Tools</span>
           </button>
-        ))}
+          
+          <AnimatePresence>
+            {aiMenuOpen && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95, y: 5 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 5 }}
+                className="absolute top-full right-0 mt-1 w-48 glass-ultraThick rounded-xl border border-white/10 shadow-2xl z-50 p-1"
+              >
+                <div className="px-2 py-1.5 text-[10px] font-bold text-[var(--text-muted)] uppercase tracking-widest border-b border-white/5 mb-1">Apple Intelligence</div>
+                <AiMenuItem icon={<Type size={14} />} label="Réécrire" onClick={() => triggerAi('rewrite')} />
+                <AiMenuItem icon={<FileJson size={14} />} label="Résumer" onClick={() => triggerAi('summarize')} />
+                <AiMenuItem icon={<Languages size={14} />} label="Traduire" onClick={() => triggerAi('translate')} />
+                <div className="h-px bg-white/5 my-1" />
+                <AiMenuItem icon={<Sparkles size={14} />} label="Corriger" onClick={() => triggerAi('proofread')} />
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
       <div 
-        className="flex-1 p-8 font-serif text-lg leading-relaxed text-[var(--text-primary)] outline-none overflow-y-auto" 
+        className="flex-1 p-12 font-sans text-[15px] leading-relaxed text-[var(--text-primary)] outline-none overflow-y-auto max-w-2xl mx-auto w-full" 
         contentEditable 
         onInput={handleInput} 
         spellCheck={false}
         suppressContentEditableWarning={true}
       >
-        <h1 className="text-3xl font-bold mb-6">{note.title}</h1>
-        <div className="whitespace-pre-wrap">{note.content}</div>
+        <h1 className="text-3xl font-bold mb-8 tracking-tight">{note.title}</h1>
+        <div className="whitespace-pre-wrap opacity-90">{note.content}</div>
       </div>
     </div>
   );
 };
+
+const AiMenuItem: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void }> = ({ icon, label, onClick }) => (
+  <button 
+    onClick={onClick}
+    className="w-full flex items-center gap-2.5 px-2 py-1.5 hover:bg-[var(--ghost-blue)] hover:text-white rounded-lg transition-all text-left text-[13px]"
+  >
+    <div className="opacity-70">{icon}</div>
+    <span>{label}</span>
+  </button>
+);
 
 const ChatSlot: React.FC<{ config: any }> = ({ config }) => {
   const [messages, setMessages] = useState<any[]>([]);

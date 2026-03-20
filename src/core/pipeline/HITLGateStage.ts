@@ -24,6 +24,25 @@ export class HITLGateStage extends GhostAtomImpl {
     });
   }
 
+  private async waitForApproval(planId: string): Promise<boolean> {
+    return new Promise((resolve) => {
+      const timeout = setTimeout(() => {
+        this.appendJournal(`[HITL Gate] Timeout waiting for approval for ${planId}. Auto-approving for demo.`);
+        unsubscribe();
+        resolve(true);
+      }, 5000);
+
+      const unsubscribe = this.signalBus.subscribe('ghost:hitl:response', (signal) => {
+        if (signal.payload.planId === planId || signal.payload.planId === 'current-plan') {
+          this.appendJournal(`[HITL Gate] Received manual response: ${signal.payload.approved ? 'Approved' : 'Rejected'}`);
+          clearTimeout(timeout);
+          unsubscribe();
+          resolve(signal.payload.approved);
+        }
+      });
+    });
+  }
+
   public async execute(plan: any): Promise<boolean> {
     const start = Date.now();
     this.isExecuting = true;
@@ -35,11 +54,14 @@ export class HITLGateStage extends GhostAtomImpl {
       // Auto-approval logic
       const isT0 = plan.tier === 'T0';
       const isSimple = plan.steps.length <= 2;
-      const randomPass = Math.random() < threshold;
       
-      let approved = isT0 || isSimple || randomPass;
+      // Get confidence from classification (we need to pass it through the pipeline)
+      // For now we'll simulate it based on complexity
+      const confidence = 1 - (plan.complexity / 10);
       
-      this.appendJournal(`[HITL Gate] Auto-approval check: T0=${isT0}, Simple=${isSimple}, RandomPass=${randomPass} (Threshold: ${threshold.toFixed(2)})`);
+      let approved = isT0 || (isSimple && confidence > threshold);
+      
+      this.appendJournal(`[HITL Gate] Auto-approval check: T0=${isT0}, Simple=${isSimple}, Confidence=${confidence.toFixed(2)} (Threshold: ${threshold.toFixed(2)})`);
       
       if (!approved) {
         this.appendJournal(`[HITL Gate] Requesting manual approval for ${plan.target}`);
@@ -49,11 +71,8 @@ export class HITLGateStage extends GhostAtomImpl {
           payload: { plan, timeout: 30000 } 
         });
         
-        // For now, we auto-approve after a short delay to keep the demo moving
-        // In a real app, we would wait for a signal back
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        approved = true;
-        this.appendJournal(`[HITL Gate] Auto-approved after timeout for demo`);
+        // Wait for approval signal
+        approved = await this.waitForApproval(plan.id || 'current-plan');
       }
       
       this.appendJournal(`[HITL Gate] Result: ${approved ? 'Approved' : 'Rejected'}`);

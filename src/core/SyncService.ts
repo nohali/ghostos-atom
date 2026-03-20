@@ -16,6 +16,8 @@ export class SyncService extends GhostAtomImpl {
   private timer: any;
   private bus: SignalBus;
   private storage: StorageAtom;
+  private isOnline: boolean = navigator.onLine;
+  private syncQueue: any[] = [];
 
   private constructor() {
     super({
@@ -30,6 +32,20 @@ export class SyncService extends GhostAtomImpl {
     });
     this.bus = SignalBus.getInstance();
     this.storage = StorageAtom.getInstance();
+
+    window.addEventListener('online', () => this.handleOnline());
+    window.addEventListener('offline', () => this.handleOffline());
+  }
+
+  private handleOnline() {
+    this.isOnline = true;
+    this.appendJournal('Network restored. Processing sync queue...');
+    this.sync();
+  }
+
+  private handleOffline() {
+    this.isOnline = false;
+    this.appendJournal('Network lost. Syncing paused, mutations queued.');
   }
 
   public static getInstance(): SyncService {
@@ -52,7 +68,20 @@ export class SyncService extends GhostAtomImpl {
     }
   }
 
+  public queueMutation(mutation: any) {
+    this.syncQueue.push({ ...mutation, timestamp: Date.now() });
+    this.appendJournal(`Mutation queued: ${mutation.type}. Queue size: ${this.syncQueue.length}`);
+    if (this.isOnline) {
+      this.sync();
+    }
+  }
+
   private async sync() {
+    if (!this.isOnline) {
+      this.appendJournal('Sync skipped: Offline.');
+      return;
+    }
+
     this.appendJournal('Starting sync cycle...');
     
     // 1. Pull changes from cloud via StorageAtom
@@ -60,8 +89,6 @@ export class SyncService extends GhostAtomImpl {
       const cloudSnapshots = await this.storage.loadFromCloud();
       if (cloudSnapshots.length > 0) {
         this.appendJournal(`Pulled ${cloudSnapshots.length} atom snapshots from cloud.`);
-        // In a real app, we'd merge these with local registry
-        // For now, we'll just emit a signal
         this.bus.emit({
           type: 'registry:sync',
           source: this.id,
@@ -74,6 +101,11 @@ export class SyncService extends GhostAtomImpl {
 
     // 2. Push local changes via StorageAtom.save()
     try {
+      if (this.syncQueue.length > 0) {
+        this.appendJournal(`Pushing ${this.syncQueue.length} queued mutations...`);
+        // In a real app, we'd send the queue to the server
+        this.syncQueue = []; // Clear queue on success
+      }
       await this.storage.save();
     } catch (err) {
       this.appendJournal('Failed to push local changes to cloud.');

@@ -20,7 +20,7 @@ export class NotesAtom extends GhostAtomImpl {
       id: 'notes-service',
       label: 'Notes Service',
       category: 'service',
-      traits: ['local-first', 'data-provider'],
+      traits: ['local-first', 'data-provider', 'searchable'],
       edges: [],
       level: 'L1',
       layer: 'data',
@@ -88,5 +88,38 @@ export class NotesAtom extends GhostAtomImpl {
       this.updateUIState({ notes: [...this.notes] });
     }
     this.appendJournal(`Deleted note: ${id}`);
+  }
+
+  public async search(query: string) {
+    const q = query.toLowerCase();
+    const results = this.notes
+      .filter(n => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
+      .map(n => {
+        let score = 0;
+        if (n.title.toLowerCase().includes(q)) score += 0.8;
+        if (n.content.toLowerCase().includes(q)) score += 0.5;
+        
+        // Excerpt logic
+        const content = n.content;
+        const index = content.toLowerCase().indexOf(q);
+        let excerpt = '';
+        if (index !== -1) {
+          const start = Math.max(0, index - 20);
+          const end = Math.min(content.length, index + 40);
+          excerpt = (start > 0 ? '...' : '') + content.substring(start, end) + (end < content.length ? '...' : '');
+        } else {
+          excerpt = content.substring(0, 60) + (content.length > 60 ? '...' : '');
+        }
+
+        return {
+          id: n.id,
+          title: n.title,
+          excerpt,
+          category: 'note',
+          score,
+          metadata: { id: n.id }
+        };
+      });
+    return results;
   }
 }

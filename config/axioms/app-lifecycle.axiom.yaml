@@ -1,0 +1,55 @@
+id: axiom:app
+label: App Lifecycle Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:app, lifecycle, core]
+
+children:
+  - id: "axiom:app:open"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, app, core]
+    metadata:
+      action: OPEN_APP
+      signal: "SIG_APP_OPEN"
+      risk: low
+      intents:
+        fr: ["ouvre {app}", "lance {app}", "démarre {app}", "@{app}"]
+        en: ["open {app}", "launch {app}", "start {app}", "@{app}"]
+      patterns_fr: ["^(?:ouvre|lance|démarre)\\s+(.+)$", "^@(\\w+)$"]
+      patterns_en: ["^(?:open|launch|start)\\s+(.+)$", "^@(\\w+)$"]
+      entities: { appId: "$1" }
+
+  - id: "axiom:app:close"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, app]
+    metadata:
+      action: CLOSE_APP
+      signal: "SIG_APP_CLOSE"
+      risk: low
+      intents:
+        fr: ["ferme {app}", "quitte {app}", "ferme la fenêtre"]
+        en: ["close {app}", "quit {app}", "close window"]
+      patterns_fr: ["^(?:ferme|quitte)\\s+(.+)$", "^ferme\\s+(?:la\\s+)?fenêtre$"]
+      patterns_en: ["^(?:close|quit)\\s+(.+)$", "^close\\s+(?:the\\s+)?window$"]
+      entities: { appId: "$1" }
+
+  - id: "axiom:app:minimize"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, app]
+    metadata:
+      action: MINIMIZE_APP
+      signal: "SIG_APP_MINIMIZE"
+      risk: low
+      intents:
+        fr: ["minimise {app}", "réduis {app}", "planque {app}"]
+        en: ["minimize {app}", "dock {app}"]
+      patterns_fr: ["^(?:minimise|réduis|planque)\\s+(.+)$"]
+      patterns_en: ["^(?:minimize|dock)\\s+(.+)$"]
+      entities: { appId: "$1" }

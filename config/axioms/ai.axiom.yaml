@@ -1,0 +1,41 @@
+id: axiom:ai
+label: AI Intent Axioms
+category: service
+profile: standard
+layer: L1
+traits: [axiom, domain:ai, llm-routable, evolvable]
+
+children:
+  - id: "axiom:ai:summarize"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, ai, summary]
+    metadata:
+      action: AI_SUMMARIZE
+      signal: "SIG_AI_TASK"
+      risk: low
+      tier: T3
+      intents:
+        fr: ["résume {x}", "fais un résumé de {x}", "tldr {x}", "synthèse de {x}"]
+        en: ["summarize {x}", "summary of {x}", "tldr {x}", "sum up {x}"]
+      patterns_fr: ["^(?:résume|synthèse\\s+(?:de)?|fais\\s+un\\s+résumé\\s+(?:de)?)\\s+(.+)$", "^tldr\\s+(.+)$"]
+      patterns_en: ["^(?:summarize|summary\\s+of|sum\\s+up|tldr)\\s+(.+)$"]
+      entities: { target: "$1" }
+
+  - id: "axiom:ai:translate"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, ai, translation]
+    metadata:
+      action: AI_TRANSLATE
+      signal: "SIG_AI_TASK"
+      risk: low
+      tier: T3
+      intents:
+        fr: ["traduis en {lang} {text}", "traduction {text}"]
+        en: ["translate to {lang} {text}", "translate {text}"]
+      patterns_fr: ["^traduis(?:\\s+en\\s+(\\w+))?\\s+(.+)$"]
+      patterns_en: ["^translate(?:\\s+(?:to|into)\\s+(\\w+))?\\s+(.+)$"]
+      entities: { targetLang: "$1", text: "$2" }

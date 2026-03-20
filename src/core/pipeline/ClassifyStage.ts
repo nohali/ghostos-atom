@@ -1,4 +1,5 @@
 import { GhostAtomImpl } from '../GhostAtomImpl';
+import { GhostCortex } from '../subsystems/GhostCortex';
 import { NormalizedInput } from './NormalizeStage';
 
 export interface ClassificationResult {
@@ -40,6 +41,10 @@ export class ClassifyStage extends GhostAtomImpl {
       const text = input.normalized;
       let matchedKeywords: string[] = [];
 
+      // Use cortex to get a baseline tier
+      const cortex = GhostCortex.getInstance();
+      const decision = cortex.analyze(text);
+
       if (text.includes('note') || text.includes('écris')) {
         intent = 'app:notes';
         confidence = 0.85;
@@ -76,6 +81,9 @@ export class ClassifyStage extends GhostAtomImpl {
         intent = 'reflex:navigate';
         confidence = 0.85;
         matchedKeywords = ['va à', 'go to', 'navigue'].filter(k => text.includes(k));
+      } else if (decision.complexity > 4) {
+        intent = 'ai:chat';
+        confidence = 0.9;
       }
 
       if (matchedKeywords.length > 0) {
@@ -87,7 +95,7 @@ export class ClassifyStage extends GhostAtomImpl {
       const result: ClassificationResult = {
         intent,
         confidence,
-        tier: 'T0' // Default to T0, RouteStage will refine this
+        tier: decision.tier
       };
 
       const duration = Date.now() - start;

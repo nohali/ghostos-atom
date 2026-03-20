@@ -1,0 +1,23 @@
+id: axiom:network
+label: Network & Connectivity Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:network, connectivity, core]
+
+children:
+  - id: "axiom:net:toggle-wifi"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, network]
+    metadata:
+      action: WIFI_TOGGLE
+      signal: "SIG_NET_CHANGE"
+      risk: low
+      intents:
+        fr: ["active le wifi", "coupe le wifi", "mode avion"]
+        en: ["turn on wifi", "turn off wifi", "airplane mode"]
+      patterns_fr: ["^(?:active(?:r)?|coupe(?:r)?)\\s+(?:le\\s+)?wifi$", "^mode\\s+avion$"]
+      patterns_en: ["^turn\\s+(?:on|off)\\s+wifi$", "^airplane\\s+mode$"]
+      entities: {}

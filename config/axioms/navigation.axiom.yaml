@@ -1,0 +1,39 @@
+id: axiom:navigation
+label: Navigation Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:navigation, core]
+
+children:
+  - id: "axiom:nav:go-home"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, navigation]
+    metadata:
+      action: GO_HOME
+      signal: "SIG_GO_HOME"
+      risk: low
+      intents:
+        fr: ["accueil", "bureau", "home"]
+        en: ["home", "desktop", "go home"]
+      patterns_fr: ["^(?:accueil|bureau|home)$"]
+      patterns_en: ["^(?:home|desktop|go\\s+home)$"]
+      entities: {}
+
+  - id: "axiom:nav:screenshot"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, navigation, capture]
+    metadata:
+      action: SCREENSHOT
+      signal: null
+      risk: low
+      intents:
+        fr: ["capture d'écran", "screenshot", "capture"]
+        en: ["screenshot", "screen capture", "print screen"]
+      patterns_fr: ["^(?:capture(?:\\s+d'écran)?|screenshot)$"]
+      patterns_en: ["^(?:screenshot|screen\\s*capture|print\\s+screen)$"]
+      entities: {}

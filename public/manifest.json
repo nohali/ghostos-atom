@@ -1,0 +1,21 @@
+{
+  "name": "Ghost OS",
+  "short_name": "GhostOS",
+  "description": "Système d'Exploitation AI-Native Souverain",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1E1E2E",
+  "theme_color": "#4A6CF7",
+  "icons": [
+    {
+      "src": "https://picsum.photos/seed/ghost/192/192",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "https://picsum.photos/seed/ghost/512/512",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

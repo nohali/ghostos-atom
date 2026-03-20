@@ -1,0 +1,26 @@
+id:settings-app
+label: Réglages
+category: app
+profile: full
+layer: L4
+traits: [user-facing, system-app, configuration]
+render:
+  surface: desktop
+  componentType: tsx-slot
+  componentName: SettingsApp
+anatomy:
+  layout: single-pane
+slots:
+  main:
+    - type: tsx-slot
+      component: SettingsApp
+genes:
+  show_advanced: { value: false, type: boolean }
+  ui_theme: { value: 'auto', enum: ['light', 'dark', 'auto'] }
+  ui_blur_intensity: { value: 80, range: [0, 120] }
+  ui_glass_opacity: { value: 0.7, range: [0.3, 0.95] }
+  ui_font_scale: { value: 1.0, range: [0.85, 1.2] }
+  ui_radius_scale: { value: 1.0, range: [0, 2] }
+  ui_anim_speed: { value: 1.0, range: [0.5, 2.0] }
+  ui_density: { value: 'default', enum: ['compact', 'default', 'comfortable'] }
+  ui_accent_hue: { value: 228, range: [0, 360] }

@@ -1,0 +1,57 @@
+# ══════════════════════════════════════════════════════════════
+# config/genomes/pipeline/hitl-gate.genome.yaml
+# Human-In-The-Loop gate — 4 visual levels, gene-controlled
+# ══════════════════════════════════════════════════════════════
+
+id: hitl-gate-ui
+label: HITL Gate
+category: service
+profile: standard
+layer: L2
+traits: [pipeline, hitl, security, ui]
+
+genes:
+  # ─── Thresholds ───
+  hitl_auto_approve_confidence:
+    value: 0.85
+    range: [0.70, 0.98]
+    mutationRate: 0.04
+    description: "Auto-approve if action confidence >= this AND risk=low."
+
+  hitl_low_risk_auto:
+    value: 1
+    range: [0, 1]
+    mutationRate: 0
+    description: "Auto-execute low-risk actions without any HITL."
+
+  hitl_medium_risk_level:
+    value: 1                    # 0=auto, 1=confirm (inline), 2=review (modal)
+    range: [0, 2]
+    mutationRate: 0.02
+    description: "HITL level for medium risk actions."
+
+  hitl_high_risk_level:
+    value: 2                    # Always review (modal)
+    range: [2, 3]
+    mutationRate: 0
+    description: "HITL level for high risk. 2=review, 3=escalate."
+
+  hitl_critical_risk_level:
+    value: 3                    # Always escalate (banner + block)
+    range: [3, 3]
+    mutationRate: 0
+    description: "Critical risk = always escalate. Not mutable."
+
+  # ─── Visual Levels ───
+  hitl_toast_duration_ms:
+    value: 3000
+    range: [1500, 8000]
+    mutationRate: 0.03
+    isVisual: true
+    description: "Info toast auto-dismiss duration."
+
+  hitl_promote_to_auto_after:
+    value: 10
+    range: [5, 50]
+    mutationRate: 0.03
+    description: "After N consecutive approvals of the same action type, suggest auto-approving."

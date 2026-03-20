@@ -46,4 +46,8 @@ export class LiveGenome {
       this.genes[id].value = value;
     }
   }
+
+  public registerGene(id: string, gene: Gene) {
+    this.genes[id] = gene;
+  }
 }

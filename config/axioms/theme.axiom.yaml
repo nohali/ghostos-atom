@@ -1,0 +1,47 @@
+id: axiom:theme
+label: Theme Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:theme, visual]
+
+children:
+  - id: "axiom:theme:toggle"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, theme]
+    metadata:
+      action: TOGGLE_THEME
+      signal: "SIG_THEME_TOGGLE"
+      risk: low
+      gene_mutation: 
+        atom: "desktop-atom"
+        gene: "ui_theme"
+        toggle: [0, 1]
+      intents:
+        fr: ["dark mode", "light mode", "mode sombre", "mode clair", "bascule le thème"]
+        en: ["dark mode", "light mode", "toggle theme", "switch theme"]
+      patterns_fr: ["^(?:dark|sombre|light|clair)\\s*mode$", "^bascule\\s+(?:le\\s+)?thème$", "^mode\\s+(?:sombre|clair)$"]
+      patterns_en: ["^(?:dark|light)\\s*mode$", "^(?:toggle|switch)\\s+theme$"]
+      entities: { mode: "$1" }
+
+  - id: "axiom:theme:increase-blur"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, theme, visual]
+    metadata:
+      action: ADJUST_BLUR
+      signal: "SIG_BLUR_CHANGE"
+      risk: low
+      gene_mutation: 
+        atom: "desktop-atom"
+        gene: "ui_blur_intensity"
+        delta: 10
+      intents:
+        fr: ["plus de blur", "plus de transparence", "plus de flou"]
+        en: ["more blur", "more transparency", "increase blur"]
+      patterns_fr: ["^plus\\s+(?:de\\s+)?(?:blur|transparence|flou)$"]
+      patterns_en: ["^(?:more|increase)\\s+(?:blur|transparency)$"]
+      entities: { direction: "up" }

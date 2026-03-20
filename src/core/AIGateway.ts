@@ -6,6 +6,7 @@ import * as tf from '@tensorflow/tfjs';
 import '@tensorflow/tfjs-backend-webgpu';
 import '@tensorflow/tfjs-backend-webgl';
 import * as ort from 'onnxruntime-web';
+import { CreateMLCEngine, MLCEngineInterface } from '@mlc-ai/web-llm';
 
 export type AITier = Tier;
 
@@ -16,6 +17,8 @@ export class AIGateway extends GhostAtomImpl {
   private tierMetrics: Map<AITier, AtomMetricsTracker> = new Map();
   private hasGPU: boolean = false;
   private gpuBackend: string = 'CPU';
+  private webLLMEngine: MLCEngineInterface | null = null;
+  private isWebLLMLoading: boolean = false;
 
   constructor() {
     super({
@@ -28,8 +31,8 @@ export class AIGateway extends GhostAtomImpl {
       layer: 'gateway',
       profile: 'full'
     });
-    this.mistralApiKey = process.env.MISTRAL_API_KEY;
-    this.claudeApiKey = process.env.CLAUDE_API_KEY;
+    this.mistralApiKey = (import.meta as any).env?.VITE_MISTRAL_API_KEY || process.env.MISTRAL_API_KEY;
+    this.claudeApiKey = (import.meta as any).env?.VITE_CLAUDE_API_KEY || process.env.CLAUDE_API_KEY;
     
     this.initTierMetrics();
     this.checkGPU();
@@ -153,6 +156,14 @@ export class AIGateway extends GhostAtomImpl {
       for (const fallbackTier of fallbackCandidates) {
         try {
           this.appendJournal(`Fallback attempt: ${fallbackTier} (Reliability: ${((1 - (this.tierMetrics.get(fallbackTier)!.errorRate / (this.tierMetrics.get(fallbackTier)!.execCount || 1))) * 100).toFixed(1)}%)`);
+          
+          // Notify UI of fallback
+          SignalBus.getInstance().emit({
+            type: 'ai:fallback',
+            source: this.id,
+            payload: { from: targetTier, to: fallbackTier, reason: e.message }
+          });
+
           const result = await this.executeTierWithMetrics(fallbackTier, prompt);
           this.appendJournal(`SUCCESS: Fallback to ${fallbackTier} recovered the request.`);
           
@@ -200,6 +211,73 @@ export class AIGateway extends GhostAtomImpl {
     }
   }
 
+  public async *callMistralStream(prompt: string): AsyncGenerator<string> {
+    this.appendJournal(`Calling Mistral Stream (T3)...`);
+    
+    if (!this.mistralApiKey) {
+      throw new Error('MISTRAL_API_KEY not found');
+    }
+
+    const temperature = this.genome?.genes['temperature']?.value || 0.7;
+    const maxTokens = this.genome?.genes['max_tokens']?.value || 512;
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+
+    try {
+      const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.mistralApiKey}`
+        },
+        body: JSON.stringify({
+          model: 'mistral-small-latest',
+          messages: [{ role: 'user', content: prompt }],
+          temperature,
+          max_tokens: maxTokens,
+          stream: true
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error(`Mistral API error: ${response.statusText}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No reader available');
+
+      const decoder = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n');
+
+        for (const line of lines) {
+          if (line.startsWith('data: ')) {
+            const dataStr = line.slice(6);
+            if (dataStr === '[DONE]') break;
+            try {
+              const data = JSON.parse(dataStr);
+              const content = data.choices[0].delta.content;
+              if (content) yield content;
+            } catch (e) {
+              // Ignore parse errors for incomplete chunks
+            }
+          }
+        }
+      }
+    } catch (e: any) {
+      clearTimeout(timeoutId);
+      throw e;
+    }
+  }
+
   public async callMistral(prompt: string): Promise<string> {
     this.appendJournal(`Calling Mistral (T3)...`);
     const start = Date.now();
@@ -211,28 +289,39 @@ export class AIGateway extends GhostAtomImpl {
       throw new Error('MISTRAL_API_KEY not found');
     }
 
-    const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${this.mistralApiKey}`
-      },
-      body: JSON.stringify({
-        model: 'mistral-small-latest',
-        messages: [{ role: 'user', content: prompt }],
-        temperature,
-        max_tokens: maxTokens
-      })
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000); // 8s timeout
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(`Mistral API error: ${response.statusText} ${JSON.stringify(errorData)}`);
+    try {
+      const response = await fetch('https://api.mistral.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${this.mistralApiKey}`
+        },
+        body: JSON.stringify({
+          model: 'mistral-small-latest',
+          messages: [{ role: 'user', content: prompt }],
+          temperature,
+          max_tokens: maxTokens
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(`Mistral API error: ${response.statusText} ${JSON.stringify(errorData)}`);
+      }
+
+      const data = await response.json();
+      this.metrics.trackExecution(Date.now() - start);
+      return data.choices[0].message.content;
+    } catch (e: any) {
+      clearTimeout(timeoutId);
+      throw e;
     }
-
-    const data = await response.json();
-    this.metrics.trackExecution(Date.now() - start);
-    return data.choices[0].message.content;
   }
 
   public async callClaude(prompt: string): Promise<string> {
@@ -247,17 +336,67 @@ export class AIGateway extends GhostAtomImpl {
   public async callOllama(prompt: string): Promise<string> {
     const accel = this.hasGPU ? `GPU (${this.gpuBackend})` : 'CPU';
     this.appendJournal(`Calling Ollama (T2) [${accel}]...`);
-    // Mock local Ollama
-    await new Promise(resolve => setTimeout(resolve, this.hasGPU ? 400 : 800));
-    return `[OLLAMA T2] (${accel}) Réponse locale accélérée pour : ${prompt}`;
+    
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5s timeout
+
+      const response = await fetch('http://localhost:11434/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'mistral:7b',
+          prompt: prompt,
+          stream: false
+        }),
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      if (!response.ok) {
+        throw new Error('Ollama not responding');
+      }
+
+      const data = await response.json();
+      return `[OLLAMA T2] (${accel}) ${data.response}`;
+    } catch (e) {
+      this.appendJournal(`Ollama call failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error('Ollama unavailable');
+    }
   }
 
   public async callWebLLM(prompt: string): Promise<string> {
     const accel = this.hasGPU ? `GPU (${this.gpuBackend})` : 'WASM';
     this.appendJournal(`Calling WebLLM (T1) [${accel}]...`);
-    // Mock browser WebLLM
-    await new Promise(resolve => setTimeout(resolve, this.hasGPU ? 200 : 400));
-    return `[WEBLLM T1] (${accel}) Réponse in-browser accélérée pour : ${prompt}`;
+    
+    try {
+      if (!this.webLLMEngine && !this.isWebLLMLoading) {
+        this.isWebLLMLoading = true;
+        this.appendJournal('Initializing WebLLM Engine (Phi-3-mini)...');
+        this.webLLMEngine = await CreateMLCEngine('Phi-3-mini-4k-instruct-q4f16_1-MLC', {
+          initProgressCallback: (report) => {
+            this.appendJournal(`WebLLM Progress: ${report.text}`);
+          }
+        });
+        this.isWebLLMLoading = false;
+      }
+
+      if (this.isWebLLMLoading) {
+        throw new Error('WebLLM still loading');
+      }
+
+      const response = await this.webLLMEngine!.chat.completions.create({
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7,
+        max_tokens: 512
+      });
+
+      return `[WEBLLM T1] (${accel}) ${response.choices[0].message.content}`;
+    } catch (e) {
+      this.appendJournal(`WebLLM call failed: ${e instanceof Error ? e.message : String(e)}`);
+      throw new Error('WebLLM unavailable');
+    }
   }
 
   public async callReflex(prompt: string): Promise<string> {

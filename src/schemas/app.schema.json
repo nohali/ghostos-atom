@@ -45,6 +45,18 @@
       }
     },
     "children": { "type": "array", "items": { "type": "object" } },
-    "genes": { "type": "object" }
+    "genes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["value", "range", "mutationRate"],
+        "properties": {
+          "value": { "type": ["number", "string", "boolean", "object"] },
+          "range": { "type": "array", "minItems": 2, "maxItems": 2 },
+          "mutationRate": { "type": "number", "minimum": 0, "maximum": 1 },
+          "isVisual": { "type": "boolean" }
+        }
+      }
+    }
   }
 }

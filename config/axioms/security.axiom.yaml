@@ -1,0 +1,23 @@
+id: axiom:security
+label: Security & Privacy Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:security, privacy, core]
+
+children:
+  - id: "axiom:sec:lock"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, security]
+    metadata:
+      action: LOCK_SYSTEM
+      signal: "SIG_SEC_LOCK"
+      risk: low
+      intents:
+        fr: ["verrouille la session", "bloque l'ordinateur"]
+        en: ["lock the computer", "lock session"]
+      patterns_fr: ["^verrouille(?:r)?$", "^bloque(?:r)?\\s+(?:l'|le\\s+)?ordi(?:nateur)?$"]
+      patterns_en: ["^lock(?:\\s+the)?\\s+computer$", "^lock\\s+session$"]
+      entities: {}

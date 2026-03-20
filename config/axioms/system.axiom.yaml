@@ -1,0 +1,39 @@
+id: axiom:system
+label: System Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:system, core]
+
+children:
+  - id: "axiom:sys:dnd-toggle"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, system]
+    metadata:
+      action: DND_TOGGLE
+      signal: "SIG_DND_TOGGLE"
+      risk: low
+      intents:
+        fr: ["ne pas déranger", "mode concentration", "dnd", "focus mode"]
+        en: ["do not disturb", "focus mode", "dnd"]
+      patterns_fr: ["^(?:ne\\s+pas\\s+déranger|mode\\s+concentration|dnd|focus\\s+mode)$"]
+      patterns_en: ["^(?:do\\s+not\\s+disturb|focus\\s+mode|dnd)$"]
+      entities: {}
+
+  - id: "axiom:sys:about"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, system]
+    metadata:
+      action: ABOUT
+      signal: "SIG_ABOUT"
+      risk: low
+      intents:
+        fr: ["à propos", "version", "infos système", "about"]
+        en: ["about", "version", "system info"]
+      patterns_fr: ["^(?:à\\s+propos|version|infos?\\s+(?:du\\s+)?système)$"]
+      patterns_en: ["^(?:about|version|system\\s+info)$"]
+      entities: {}

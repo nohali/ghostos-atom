@@ -24,6 +24,8 @@ export interface AtomIdentity {
   layer: string;
   profile: AtomProfile;
   genes?: Record<string, Gene>;
+  tenantId?: string;
+  metadata?: any;
 }
 
 export interface ExecutableAtom {
@@ -45,6 +47,7 @@ export interface EvolvableAtom {
   mutate: () => void;
   setFitness: (score: number) => void;
   setGene: (id: string, value: any) => void;
+  registerGene: (id: string, gene: Gene) => void;
 }
 
 export interface Gene {
@@ -61,6 +64,19 @@ export interface ObservableAtom {
   onChange: (callback: (atom: GhostAtom) => void) => () => void;
 }
 
+export interface SearchResult {
+  id: string;
+  title: string;
+  excerpt: string;
+  category: string;
+  score: number;
+  metadata?: any;
+}
+
+export interface SearchableAtom {
+  search: (query: string) => Promise<SearchResult[]>;
+}
+
 export interface AtomMetrics {
   execCount: number;
   avgDurationMs: number;
@@ -72,6 +88,7 @@ export type GhostAtom = AtomIdentity &
   Partial<ExecutableAtom> & 
   Partial<RenderableAtom> & 
   Partial<EvolvableAtom> & 
+  Partial<SearchableAtom> & 
   ObservableAtom & {
     status: 'DECLARED' | 'REGISTERED' | 'IDLE' | 'ACTIVE' | 'SUSPENDED' | 'DISPOSED';
     mailbox?: AtomMailbox;

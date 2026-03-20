@@ -1,0 +1,24 @@
+id: axiom:file
+label: File System Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:file, storage, local-first]
+
+children:
+  - id: "axiom:file:delete"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, file, dangerous]
+    metadata:
+      action: DELETE_FILE
+      signal: "SIG_FILE_DELETED"
+      risk: high
+      hitl_level: review
+      intents:
+        fr: ["supprime {path}", "efface {path}", "rm {path}"]
+        en: ["delete {path}", "remove {path}", "rm {path}"]
+      patterns_fr: ["^(?:supprime|efface)\\s+(?:le\\s+fichier\\s+)?(.+)$", "^rm\\s+(.+)$"]
+      patterns_en: ["^(?:delete|remove)\\s+(?:the\\s+file\\s+)?(.+)$", "^rm\\s+(.+)$"]
+      entities: { path: "$1" }

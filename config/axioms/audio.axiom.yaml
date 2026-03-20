@@ -1,0 +1,40 @@
+id: axiom:audio
+label: Audio & Media Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:audio, media]
+
+genes:
+  audio_master_volume:
+    value: 0.7
+    range: [0, 1.0]
+    mutationRate: 0
+    description: "Master volume."
+
+  audio_volume_step:
+    value: 0.1
+    range: [0.05, 0.25]
+    mutationRate: 0.02
+    description: "Volume increment per step."
+
+children:
+  - id: "axiom:audio:volume-up"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, audio]
+    metadata:
+      action: VOLUME_UP
+      signal: "SIG_VOLUME_CHANGE"
+      risk: low
+      gene_mutation: 
+        atom: "axiom:audio"
+        gene: "audio_master_volume"
+        delta_gene: "audio_volume_step"
+      intents:
+        fr: ["volume up", "plus fort", "monte le volume", "augmente le son"]
+        en: ["volume up", "louder", "turn up", "increase volume"]
+      patterns_fr: ["^(?:volume\\s+up|plus\\s+fort|monte(?:r)?\\s+(?:le\\s+)?volume|augmente(?:r)?\\s+(?:le\\s+)?(?:son|volume))$"]
+      patterns_en: ["^(?:volume\\s+up|louder|turn\\s+up|increase\\s+volume)$"]
+      entities: { direction: "up" }

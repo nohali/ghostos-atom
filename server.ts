@@ -2,18 +2,63 @@ import { Hono } from "hono";
 import { serve } from "@hono/node-server";
 import { createServer as createViteServer } from "vite";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from "url";
+import chokidar from "chokidar";
 import { lucia } from "./src/lib/auth";
 import { db } from "./src/lib/db";
+import { env } from "./src/core/env";
+import { logger } from "./src/core/logger";
 import { generateId } from "lucia";
 import { Argon2id } from "oslo/password";
+import { ManifestValidator } from "./src/core/manifest/Validator";
+import yaml from "js-yaml";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
   const app = new Hono();
-  const PORT = 3000;
+  const PORT = env.PORT;
+
+  // Logger Middleware
+  app.use("*", async (c, next) => {
+    const start = Date.now();
+    await next();
+    const ms = Date.now() - start;
+    logger.info({
+      method: c.req.method,
+      url: c.req.url,
+      status: c.res.status,
+      duration: `${ms}ms`,
+    });
+  });
+
+  // Manifest Watcher (Quick Win #2)
+  if (process.env.NODE_ENV !== "production") {
+    const watcher = chokidar.watch(path.join(process.cwd(), "src/config"), {
+      ignored: /(^|[\/\\])\../,
+      persistent: true
+    });
+
+    watcher.on("change", (filePath) => {
+      if (filePath.endsWith(".yaml") || filePath.endsWith(".yml")) {
+        logger.debug(`[Manifest Watcher] File changed: ${filePath}`);
+        try {
+          const content = fs.readFileSync(filePath, "utf8");
+          const manifest = yaml.load(content);
+          const result = ManifestValidator.validate(manifest);
+          if (!result.valid) {
+            logger.error({ filePath, errors: result.errors }, "❌ Validation failed for manifest");
+          } else {
+            logger.info(`✅ Validation passed for ${filePath}`);
+          }
+        } catch (e) {
+          logger.error({ filePath, error: e }, "❌ Error reading/parsing manifest");
+        }
+      }
+    });
+  }
 
   // API Routes
   app.get("/api/health", (c) => {
@@ -48,7 +93,7 @@ async function startServer() {
         user: { id: userId, email, name, role: "user" } 
       });
     } catch (e) {
-      console.error(e);
+      logger.error(e, "Signup error");
       return c.json({ message: "Email déjà utilisé" }, 400);
     }
   });
@@ -122,7 +167,7 @@ async function startServer() {
     
     const { changes } = await c.req.json();
     // Simulate processing changes
-    console.log(`Sync push received: ${changes.length} changes`);
+    logger.info(`Sync push received: ${changes.length} changes`);
     return c.json({ success: true, timestamp: Date.now() });
   });
 
@@ -166,7 +211,7 @@ async function startServer() {
     port: PORT,
     hostname: "0.0.0.0"
   }, (info) => {
-    console.log(`Ghost OS v15 Hono Server running on http://localhost:${info.port}`);
+    logger.info(`Ghost OS v15 Hono Server running on http://localhost:${info.port}`);
   });
 }
 

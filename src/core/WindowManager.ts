@@ -1,5 +1,8 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { GhostAtomRegistry } from './GhostAtomRegistry';
+import { SignalBus } from './SignalBus';
+
+export type SnapMode = 'none' | 'left' | 'right' | 'top' | 'bottom' | 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'maximize';
 
 export interface WindowState {
   id: string;
@@ -8,6 +11,7 @@ export interface WindowState {
   isOpen: boolean;
   isMinimized: boolean;
   isMaximized: boolean;
+  snapMode: SnapMode;
   zIndex: number;
   appId: string;
   yamlContent?: string;
@@ -19,6 +23,7 @@ export class WindowManager extends GhostAtomImpl {
   private static instance: WindowManager;
   private windows: Map<string, WindowState> = new Map();
   private nextZIndex: number = 100;
+  private signalBus: SignalBus;
 
   constructor() {
     super({
@@ -31,7 +36,43 @@ export class WindowManager extends GhostAtomImpl {
       layer: 'ui',
       profile: 'full'
     });
+    this.signalBus = SignalBus.getInstance();
+    this.initSignalListeners();
     this.activate();
+  }
+
+  private initSignalListeners() {
+    this.signalBus.subscribe('ghost:app:open', (signal) => {
+      const { name, title, yaml } = signal.payload;
+      this.openApp(name, title || name, yaml);
+    });
+
+    this.signalBus.subscribe('ghost:app:close', (signal) => {
+      const { name } = signal.payload;
+      this.closeWindow(name);
+    });
+
+    // Global keyboard shortcuts for snapping
+    window.addEventListener('keydown', (e) => {
+      if (e.altKey) {
+        const activeWin = this.getWindows().reverse().find(w => !w.isMinimized);
+        if (!activeWin) return;
+
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          this.snapWindow(activeWin.id, 'left');
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          this.snapWindow(activeWin.id, 'right');
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          this.snapWindow(activeWin.id, 'maximize');
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          this.snapWindow(activeWin.id, 'none');
+        }
+      }
+    });
   }
 
   public static getInstance(): WindowManager {
@@ -54,6 +95,7 @@ export class WindowManager extends GhostAtomImpl {
       isOpen: true,
       isMinimized: false,
       isMaximized: false,
+      snapMode: 'none',
       zIndex: this.nextZIndex++,
       appId,
       yamlContent,
@@ -64,6 +106,19 @@ export class WindowManager extends GhostAtomImpl {
     this.windows.set(appId, newWindow);
     this.appendJournal(`Opened app: ${appId}`);
     this.notify();
+  }
+
+  public snapWindow(id: string, mode: SnapMode) {
+    const win = this.windows.get(id);
+    if (win) {
+      win.snapMode = mode;
+      if (mode === 'maximize') {
+        win.isMaximized = true;
+      } else if (mode !== 'none') {
+        win.isMaximized = false;
+      }
+      this.notify();
+    }
   }
 
   public minimizeWindow(id: string) {

@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { Lock, Mail, Ghost, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { AuthGateway } from '../core/AuthGateway';
 
+import { IVE_SPRINGS, Z_INDEX } from '../config/designTokens';
+
 export const Login: React.FC = () => {
   const [isSignup, setIsSignup] = useState(false);
   const [email, setEmail] = useState('rachid@getlood.com');
@@ -36,7 +38,7 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 bg-[var(--background)] flex items-center justify-center z-[200]">
+    <div className="fixed inset-0 bg-[var(--background)] flex items-center justify-center" style={{ zIndex: Z_INDEX.overlay }}>
       {/* Background Effects */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-[var(--ghost-blue)]/10 blur-[120px] rounded-full" />
@@ -46,7 +48,8 @@ export const Login: React.FC = () => {
       <motion.div 
         initial={{ opacity: 0, y: 20, scale: 0.95 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
-        className="w-full max-w-md p-8 glass rounded-3xl border border-white/10 ghost-shadow-xl relative z-10"
+        transition={IVE_SPRINGS.gentle}
+        className="w-full max-w-md p-8 glass-ultraThick rounded-[32px] border border-white/10 ghost-shadow-xl relative z-10"
       >
         <div className="flex flex-col items-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-[var(--ghost-blue)] flex items-center justify-center mb-4 shadow-lg shadow-[var(--ghost-blue)]/30">

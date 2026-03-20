@@ -64,30 +64,65 @@ export class SignalBus extends GhostAtomImpl {
   }
 
   private startBatching() {
-    if (this.timer) clearInterval(this.timer);
+    if (this.timer) {
+      if (typeof this.timer === 'number') clearInterval(this.timer);
+      else cancelAnimationFrame(this.timer);
+    }
     
     const interval = this.genome?.genes['batch_interval_ms']?.value || this.batchInterval;
     
-    this.timer = setInterval(() => {
-      if (this.signalQueue.length === 0) return;
+    if (interval <= 16) {
+      // Use requestAnimationFrame for high-frequency batching
+      const loop = () => {
+        this.processQueue();
+        this.timer = requestAnimationFrame(loop);
+      };
+      this.timer = requestAnimationFrame(loop);
+    } else {
+      // Use setInterval for lower frequency
+      this.timer = setInterval(() => this.processQueue(), interval);
+    }
+  }
 
-      const currentBatch = [...this.signalQueue];
-      this.signalQueue = [];
+  private processQueue() {
+    if (this.signalQueue.length === 0) return;
 
-      for (const signal of currentBatch) {
-        // Broadcast to specific type subscribers
-        const typeSubs = this.subscribers.get(signal.type);
-        if (typeSubs) {
-          typeSubs.forEach(cb => cb(signal));
-        }
+    // Use a local batch to avoid holding up the queue
+    const currentBatch = this.signalQueue;
+    this.signalQueue = [];
 
-        // Broadcast to wildcard subscribers
-        const wildcardSubs = this.subscribers.get('*');
-        if (wildcardSubs) {
-          wildcardSubs.forEach(cb => cb(signal));
-        }
+    // Batch processing for better performance
+    for (let i = 0; i < currentBatch.length; i++) {
+      const signal = currentBatch[i];
+      
+      // Broadcast to specific type subscribers
+      const typeSubs = this.subscribers.get(signal.type);
+      if (typeSubs) {
+        typeSubs.forEach(cb => cb(signal));
       }
-    }, interval);
+
+      // Broadcast to wildcard subscribers
+      const wildcardSubs = this.subscribers.get('*');
+      if (wildcardSubs) {
+        wildcardSubs.forEach(cb => cb(signal));
+      }
+    }
+  }
+
+  /**
+   * Neurotransmitter Signaling (v15)
+   * Translates system events into visual micro-flashes.
+   */
+  public neurotransmitter(type: 'DOPAMINE' | 'CORTISOL' | 'SEROTONIN', source: string) {
+    const signalType = `neuro:${type.toLowerCase()}`;
+    this.emit({
+      type: signalType,
+      source,
+      payload: { 
+        color: type === 'DOPAMINE' ? 'blue' : type === 'CORTISOL' ? 'red' : 'green',
+        intensity: 1.0
+      }
+    });
   }
 
   public mutate() {

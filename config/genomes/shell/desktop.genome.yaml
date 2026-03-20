@@ -1,0 +1,255 @@
+# ══════════════════════════════════════════════════════════════
+# config/genomes/shell/desktop.genome.yaml
+# The living genome of the desktop — every value is evolvable
+# ══════════════════════════════════════════════════════════════
+
+id: desktop-atom
+label: Desktop Shell
+category: system
+profile: full
+layer: L2
+traits: [shell, desktop, boot-critical, visual-root]
+
+genes:
+  # ─── Theme ───
+  ui_theme:
+    value: 0                    # 0=light, 1=dark, 2=auto (follows sunrise/sunset)
+    range: [0, 2]
+    mutationRate: 0
+    isVisual: true
+    description: "Color scheme mode"
+
+  ui_theme_preset:
+    value: 0                    # 0=GLASS_OS, 1=ORGANIC_CLAY, 2=CYBER_CONSOLE, 3=SWISS_PRINT
+    range: [0, 3]
+    mutationRate: 0
+    isVisual: true
+    description: "Theme preset index"
+
+  ui_accent_hue:
+    value: 228                  # Ghost Blue HSL hue
+    range: [0, 360]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Primary accent color (HSL hue). Selection naturelle ajuste vers la couleur la plus cliquée."
+
+  ui_accent_saturation:
+    value: 93
+    range: [40, 100]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Accent saturation %"
+
+  # ─── Glass ───
+  ui_blur_intensity:
+    value: 80
+    range: [0, 120]
+    mutationRate: 0.03
+    isVisual: true
+    description: "Backdrop blur intensity (px). 0=opaque mode, 120=maximum transparency."
+
+  ui_glass_opacity:
+    value: 0.06
+    range: [0.02, 0.25]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Base glass surface opacity (white channel)."
+
+  ui_glass_border_opacity:
+    value: 0.06
+    range: [0.02, 0.15]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Glass border opacity."
+
+  ui_glass_noise_intensity:
+    value: 0.03
+    range: [0, 0.1]
+    mutationRate: 0.01
+    isVisual: true
+    description: "SVG fractal noise overlay intensity for material feel."
+
+  # ─── Typography ───
+  ui_font_scale:
+    value: 1.0
+    range: [0.85, 1.25]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Global font scale multiplier."
+
+  ui_font_weight_body:
+    value: 400
+    range: [300, 500]
+    mutationRate: 0
+    isVisual: true
+    description: "Body text weight."
+
+  ui_line_height:
+    value: 1.55
+    range: [1.3, 1.8]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Body line height."
+
+  ui_letter_spacing:
+    value: 0
+    range: [-0.02, 0.03]
+    mutationRate: 0.005
+    isVisual: true
+    description: "Body letter spacing (em)."
+
+  # ─── Spacing & Layout ───
+  ui_density:
+    value: 8                    # Base spacing unit (px). 4=compact, 8=default, 12=comfortable
+    range: [4, 12]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Base spacing unit. Affects all padding/margins via calc(N * var(--ghost-density))."
+
+  ui_radius_scale:
+    value: 1.0
+    range: [0, 2.0]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Border radius multiplier. 0=sharp, 1=default (8px base), 2=very rounded."
+
+  ui_content_width_max:
+    value: 1440
+    range: [1024, 1920]
+    mutationRate: 0
+    isVisual: true
+    description: "Maximum content width (px) before centering."
+
+  # ─── Animations (60 FPS target) ───
+  ui_anim_speed:
+    value: 1.0
+    range: [0.5, 2.0]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Animation speed multiplier. >1=faster, <1=slower. prefers-reduced-motion → 0."
+
+  ui_spring_stiffness:
+    value: 400
+    range: [100, 800]
+    mutationRate: 0.03
+    isVisual: true
+    description: "Default spring stiffness (IVE_SPRINGS.snappy). Higher=snappier."
+
+  ui_spring_damping:
+    value: 30
+    range: [10, 60]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Default spring damping. Lower=bouncier."
+
+  ui_spring_mass:
+    value: 0.8
+    range: [0.3, 2.0]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Default spring mass. Higher=heavier/slower."
+
+  ui_genie_duration:
+    value: 400
+    range: [200, 600]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Genie minimize animation duration (ms)."
+
+  ui_genie_distortion:
+    value: 0.3
+    range: [0, 0.5]
+    mutationRate: 0.01
+    isVisual: true
+    description: "Genie effect skew distortion amount."
+
+  # ─── Accessibility ───
+  ui_calm_mode:
+    value: 0
+    range: [0, 1]
+    mutationRate: 0
+    isVisual: true
+    description: "Calm mode — reduces fitness halos, neurotransmitters, AI proactive suggestions."
+
+  ui_reduced_motion:
+    value: 0                    # 0=follow system, 1=force reduce
+    range: [0, 1]
+    mutationRate: 0
+    isVisual: true
+    description: "Force reduced motion even if system allows."
+
+  ui_contrast_boost:
+    value: 0                    # 0=standard WCAG AA, 1=enhanced AAA
+    range: [0, 1]
+    mutationRate: 0
+    isVisual: true
+    description: "Boost text contrast to AAA level."
+
+  ui_focus_ring_width:
+    value: 2
+    range: [2, 4]
+    mutationRate: 0
+    isVisual: true
+    description: "Focus ring width (px)."
+
+  ui_touch_target_min:
+    value: 36
+    range: [36, 48]
+    mutationRate: 0
+    isVisual: true
+    description: "Minimum touch/click target size (px)."
+
+  # ─── Wallpaper ───
+  ui_wallpaper_id:
+    value: 0
+    range: [0, 20]
+    mutationRate: 0
+    description: "Active wallpaper index."
+
+  ui_wallpaper_anim_speed:
+    value: 1.0
+    range: [0, 2.0]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Wallpaper animation speed. 0=frozen."
+
+  ui_wallpaper_reactivity:
+    value: 0.5
+    range: [0, 1.0]
+    mutationRate: 0.03
+    isVisual: true
+    description: "How much the wallpaper reacts to system fitness. 0=static, 1=fully reactive."
+
+  # ─── Fitness Visualization ───
+  ui_show_fitness:
+    value: 0
+    range: [0, 1]
+    mutationRate: 0
+    isVisual: true
+    description: "Show FitnessHalo on components. 0=hidden (normal users), 1=visible (dev/power users)."
+
+  ui_fitness_glow_intensity:
+    value: 0.6
+    range: [0.1, 1.0]
+    mutationRate: 0.02
+    isVisual: true
+    description: "Fitness halo glow opacity."
+
+  ui_neurotransmitter_enabled:
+    value: 0
+    range: [0, 1]
+    mutationRate: 0
+    description: "Show neurotransmitter flashes. Dev mode only."
+
+  # ─── Dev Mode ───
+  ui_dev_mode:
+    value: 0
+    range: [0, 1]
+    mutationRate: 0
+    description: "Developer mode — shows Observatory, neurotransmitters, system health indicators."
+
+  ui_show_layer_badges:
+    value: 0
+    range: [0, 1]
+    mutationRate: 0
+    description: "Show L0/L1/L2/L3/L4 badges on atoms in Observatory."

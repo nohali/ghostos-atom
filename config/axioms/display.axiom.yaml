@@ -1,0 +1,23 @@
+id: axiom:display
+label: Display & Brightness Axioms
+category: system
+profile: standard
+layer: L1
+traits: [axiom, domain:display, brightness, core]
+
+children:
+  - id: "axiom:disp:brightness"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, display]
+    metadata:
+      action: BRIGHTNESS_CHANGE
+      signal: "SIG_DISPLAY_CHANGE"
+      risk: low
+      intents:
+        fr: ["augmente la luminosité", "baisse la luminosité"]
+        en: ["increase brightness", "decrease brightness"]
+      patterns_fr: ["^(?:augmente(?:r)?|baisse(?:r)?)\\s+(?:la\\s+)?luminosité$", "^plus\\s+de\\s+lumière$"]
+      patterns_en: ["^(?:increase|decrease)\\s+brightness$", "^more\\s+light$"]
+      entities: { level: "number" }

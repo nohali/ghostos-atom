@@ -2,6 +2,11 @@ import { GhostAtom, AtomProfile, AtomLevel, AtomCategory } from '../types/atom';
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { AtomYAMLParser, AtomConfig } from './manifest/AtomYAMLParser';
 import { GhostAtomRegistry } from './GhostAtomRegistry';
+import { LiveGenome } from './subsystems/LiveGenome';
+import { AtomMailbox } from './subsystems/AtomMailbox';
+import { GhostCortex } from './subsystems/GhostCortex';
+import { PortRegistry } from './subsystems/PortRegistry';
+import { GoalEngine } from './subsystems/GoalEngine';
 
 export class GhostAtomFactory {
   private static instance: GhostAtomFactory;
@@ -18,19 +23,55 @@ export class GhostAtomFactory {
     return GhostAtomFactory.instance;
   }
 
-  public createAtom(config: {
-    id: string;
-    label: string;
-    category: AtomCategory;
-    profile: AtomProfile;
-    level: AtomLevel;
-    layer: string;
-    traits: string[];
-    edges: string[];
-  }): GhostAtom {
+  public createAtom(config: any): GhostAtom {
     const atom = new GhostAtomImpl(config);
     this.registry.register(atom);
+    
+    // Fractal Composition (parent-child edges)
+    if (config.children && Array.from(config.children).length > 0) {
+      config.children.forEach((childConfig: any) => {
+        const child = this.createAtom({ ...childConfig, parentId: atom.id });
+        atom.edges.push(child.id); // Parent -> Child edge
+      });
+    }
+    
     return atom;
+  }
+
+  public promoteAtom(id: string, newProfile: AtomProfile): GhostAtom {
+    const atom = this.registry.resolve(id);
+    if (atom.profile === newProfile) return atom;
+    
+    // Profile Promotion: slim -> standard -> full (irréversible, journalisé)
+    if (atom.profile === 'slim' && (newProfile === 'standard' || newProfile === 'full')) {
+      this.upgradeAtom(atom, newProfile);
+    } else if (atom.profile === 'standard' && newProfile === 'full') {
+      this.upgradeAtom(atom, newProfile);
+    } else {
+      throw new Error(`Invalid profile promotion from ${atom.profile} to ${newProfile}`);
+    }
+    
+    return atom;
+  }
+
+  private upgradeAtom(atom: GhostAtom, newProfile: AtomProfile) {
+    const oldProfile = atom.profile;
+    (atom as any).profile = newProfile;
+    atom.appendJournal(`PROMOTE: Profile upgraded from ${oldProfile} to ${newProfile}`);
+    
+    // Re-initialize subsystems based on new profile
+    // This is a simplified version, in a real impl we'd need to carefully add subsystems
+    if (newProfile === 'standard' || newProfile === 'full') {
+      if (!atom.genome) (atom as any).genome = new LiveGenome(atom.genes || {});
+      if (!atom.mailbox) (atom as any).mailbox = new AtomMailbox();
+    }
+    if (newProfile === 'full') {
+      if (!atom.cortex) (atom as any).cortex = new GhostCortex();
+      if (!atom.ports) (atom as any).ports = new PortRegistry();
+      if (!atom.goals) (atom as any).goals = new GoalEngine();
+    }
+    
+    this.registry.notify();
   }
 
   public createFromYAML(yamlContent: string): GhostAtom {

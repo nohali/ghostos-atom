@@ -32,20 +32,28 @@ export class PlanStage extends GhostAtomImpl {
       this.appendJournal(`[Plan] Max steps allowed: ${maxSteps}`);
       
       // Step 1: Contextual analysis
-      steps.push({ id: 1, action: 'analyze_context', status: 'pending', description: `Analyze input for ${route.target}` });
+      steps.push({ id: 1, action: 'analyze_context', status: 'pending', description: `Analyse du contexte pour ${route.target}` });
       
-      // Step 2: Tier-specific processing
-      if (route.tier === 'T0') {
-        steps.push({ id: 2, action: 'reflex_lookup', status: 'pending', description: 'Lookup local reflex command' });
-      } else if (route.tier === 'T3' || route.tier === 'T4') {
-        steps.push({ id: 2, action: 'ai_generation', status: 'pending', description: `Generate response via ${route.model}` });
+      // Step 2: Intent-specific planning
+      if (route.target.startsWith('app:')) {
+        const appName = route.target.split(':')[1];
+        steps.push({ id: 2, action: 'app_interaction', status: 'pending', description: `Préparation de l'interaction avec l'application ${appName}` });
+      } else if (route.target.startsWith('reflex:')) {
+        steps.push({ id: 2, action: 'reflex_lookup', status: 'pending', description: 'Recherche de la commande réflexe locale' });
       } else {
-        steps.push({ id: 2, action: 'local_ai_generation', status: 'pending', description: 'Generate response via local model' });
+        steps.push({ id: 2, action: 'ai_reasoning', status: 'pending', description: `Génération du raisonnement via ${route.model}` });
       }
       
-      // Step 3: Formatting
-      if (maxSteps >= 3) {
-        steps.push({ id: 3, action: 'format_output', status: 'pending', description: 'Format response for UI' });
+      // Step 3: Tier-specific execution prep
+      if (route.tier === 'T3' || route.tier === 'T4') {
+        steps.push({ id: 3, action: 'cloud_api_call', status: 'pending', description: `Appel de l'API Cloud (${route.tier})` });
+      } else if (route.tier === 'T1' || route.tier === 'T2') {
+        steps.push({ id: 3, action: 'local_llm_call', status: 'pending', description: `Appel du modèle local (${route.tier})` });
+      }
+      
+      // Step 4: Formatting
+      if (maxSteps >= 4) {
+        steps.push({ id: 4, action: 'format_output', status: 'pending', description: 'Mise en forme de la réponse pour l\'interface' });
       }
       
       this.appendJournal(`[Plan] Generated plan with ${steps.length} steps.`);

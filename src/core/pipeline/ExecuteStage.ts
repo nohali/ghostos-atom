@@ -1,11 +1,13 @@
 import { GhostAtomImpl } from '../GhostAtomImpl';
 import { AIGateway } from '../AIGateway';
+import { SignalBus } from '../SignalBus';
 import { ReflexEngine } from '../subsystems/ReflexEngine';
 import { NormalizedInput } from './NormalizeStage';
 import { RouteResult } from './RouteStage';
 
 export class ExecuteStage extends GhostAtomImpl {
   private aiGateway: AIGateway;
+  private signalBus: SignalBus;
 
   constructor() {
     super({
@@ -19,6 +21,7 @@ export class ExecuteStage extends GhostAtomImpl {
       profile: 'full'
     });
     this.aiGateway = AIGateway.getInstance();
+    this.signalBus = SignalBus.getInstance();
     
     this.setGene('retry_budget', { 
       value: 2, 
@@ -41,9 +44,18 @@ export class ExecuteStage extends GhostAtomImpl {
         this.appendJournal(`[Execute] ReflexEngine returned response for intent: ${input.route.target}`);
       } else {
         this.appendJournal(`[Execute] Calling AIGateway for ${input.route.tier} (Complexity: ${input.route.complexity.toFixed(1)})...`);
-        const { text, tier } = await this.aiGateway.callAI(input.input.normalized, input.route.complexity);
-        this.appendJournal(`[Execute] AIGateway returned response from ${tier} (Model: ${input.route.model}).`);
-        result = text;
+        
+        if (input.route.tier === 'T3' && this.aiGateway.callMistralStream) {
+          result = '';
+          for await (const token of this.aiGateway.callMistralStream(input.input.normalized)) {
+            result += token;
+            this.signalBus.emit({ type: 'pipeline:token', source: this.id, payload: token });
+          }
+        } else {
+          const { text, tier } = await this.aiGateway.callAI(input.input.normalized, input.route.complexity);
+          this.appendJournal(`[Execute] AIGateway returned response from ${tier} (Model: ${input.route.model}).`);
+          result = text;
+        }
       }
       
       this.appendJournal(`[Execute] Execution successful. Result length: ${result.length} chars.`);

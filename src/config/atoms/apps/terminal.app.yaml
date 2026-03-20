@@ -1,0 +1,32 @@
+id: terminal-app
+label: Terminal
+category: app
+profile: full
+layer: user-apps
+level: L4
+edges: []
+traits: [user-facing, developer-tool, local-first]
+
+render:
+  surface: desktop
+  componentType: YAML
+
+anatomy:
+  layout: single-pane
+
+slots:
+  main:
+    - type: code-editor
+      bind: shell.session
+      language: shell
+      theme: ghost-dark
+
+children:
+  - id: terminal-shell-service
+    category: service
+    profile: standard
+    traits: [local-first]
+
+genes:
+  history_limit: { value: 1000, range: [100, 10000], mutationRate: 0.01 }
+  font_size: { value: 13, range: [10, 18], mutationRate: 0.02, isVisual: true }

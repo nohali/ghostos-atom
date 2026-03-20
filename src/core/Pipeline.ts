@@ -11,11 +11,14 @@ import { ExecuteStage } from './pipeline/ExecuteStage';
 import { StreamStage } from './pipeline/StreamStage';
 import { FeedbackStage } from './pipeline/FeedbackStage';
 
+import { ActionGenerator } from './ActionGenerator';
+
 export class Pipeline extends GhostAtomImpl {
   private static instance: Pipeline;
   private registry: GhostAtomRegistry;
   private signalBus: SignalBus;
   private aiGateway: AIGateway;
+  private actionGenerator: ActionGenerator;
 
   constructor() {
     super({
@@ -31,6 +34,7 @@ export class Pipeline extends GhostAtomImpl {
     this.registry = GhostAtomRegistry.getInstance();
     this.signalBus = SignalBus.getInstance();
     this.aiGateway = AIGateway.getInstance();
+    this.actionGenerator = ActionGenerator.getInstance();
     this.initStages();
   }
 
@@ -112,6 +116,9 @@ export class Pipeline extends GhostAtomImpl {
       this.appendJournal(`Pipeline completed: ${JSON.stringify(route)}`);
       this.signalBus.emit({ type: 'pipeline:completed', source: this.id, payload: stream });
       
+      // Observe for runtime enrichment
+      this.actionGenerator.observe(input, { success: true, output: { ...route, result: stream }, durationMs: 0 });
+
       return { ...route, result: stream };
     } catch (e: any) {
       this.appendJournal(`Pipeline error: ${e.message}`);

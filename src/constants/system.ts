@@ -1,0 +1,30 @@
+/**
+ * Ghost OS v15 - System Constants
+ */
+
+export const EVOLUTION = {
+  DEFAULT_CYCLE_INTERVAL_MS: 60000,
+  ROLLBACK_THRESHOLD: 0.8,
+  PROMOTION_THRESHOLD: 0.9,
+  MUTATION_THRESHOLD: 0.3,
+  BASE_MUTATION_RATE: 0.1,
+  MUTATION_RATE_MULTIPLIER: 0.5,
+  PROTECTED_MUTATION_RATE: 0.2,
+  DEFAULT_FITNESS: 0.5,
+};
+
+export const REGISTRY = {
+  GC_INTERVAL_MS: 60000,
+  DEFAULT_TENANT: 'system',
+  GC_POLICY: {
+    REFLEX: 120000, // 2min
+    BOOT: 60000,    // 1min
+    WIDGET: 300000, // 5min
+    AGENT: 600000,  // 10min
+  }
+};
+
+export const SIGNAL_BUS = {
+  DEFAULT_BATCH_INTERVAL_MS: 16,
+  WILDCARD: '*',
+};

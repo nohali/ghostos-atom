@@ -1,0 +1,39 @@
+id: axiom:clipboard
+label: Clipboard & Edit Axioms
+category: system
+profile: slim
+layer: L1
+traits: [axiom, domain:clipboard, edit]
+
+children:
+  - id: "axiom:clipboard:copy"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, clipboard]
+    metadata:
+      action: COPY
+      signal: "SIG_CLIPBOARD"
+      risk: low
+      intents:
+        fr: ["copier", "copie"]
+        en: ["copy"]
+      patterns_fr: ["^copie(?:r)?$"]
+      patterns_en: ["^copy$"]
+      entities: { command: "copy" }
+
+  - id: "axiom:clipboard:paste"
+    category: reflex
+    profile: slim
+    layer: L1
+    traits: [axiom, action, clipboard]
+    metadata:
+      action: PASTE
+      signal: "SIG_CLIPBOARD"
+      risk: low
+      intents:
+        fr: ["coller", "colle"]
+        en: ["paste"]
+      patterns_fr: ["^colle(?:r)?$"]
+      patterns_en: ["^paste$"]
+      entities: { command: "paste" }
