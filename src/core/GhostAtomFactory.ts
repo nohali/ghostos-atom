@@ -23,20 +23,14 @@ export class GhostAtomFactory {
     return GhostAtomFactory.instance;
   }
 
-  private static readonly MAX_DEPTH = 5;
-
-  public createAtom(config: any, depth: number = 0): GhostAtom {
-    if (depth > GhostAtomFactory.MAX_DEPTH) {
-      throw new Error(`Maximum atom composition depth reached (${GhostAtomFactory.MAX_DEPTH})`);
-    }
-
+  public createAtom(config: any): GhostAtom {
     const atom = new GhostAtomImpl(config);
     this.registry.register(atom);
     
     // Fractal Composition (parent-child edges)
     if (config.children && Array.from(config.children).length > 0) {
       config.children.forEach((childConfig: any) => {
-        const child = this.createAtom({ ...childConfig, parentId: atom.id }, depth + 1);
+        const child = this.createAtom({ ...childConfig, parentId: atom.id });
         atom.edges.push(child.id); // Parent -> Child edge
       });
     }

@@ -52,35 +52,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       if ((this as any).props.fallback) {
-        return (this as any).props.fallback;
-      }
-
-      let displayError = {
-        title: "Système Suspendu",
-        message: "Une erreur critique a été détectée dans l'organisme numérique.",
-        details: this.state.error?.message || "Erreur inconnue",
-        code: `0x${Math.floor(Math.random() * 0xFFFFFF).toString(16).toUpperCase()}`
-      };
-
-      // Handle JSON-stringified errors (Firestore/DB context)
-      try {
-        if (this.state.error?.message && this.state.error.message.startsWith('{')) {
-          const parsed = JSON.parse(this.state.error.message);
-          if (parsed.error && parsed.operationType) {
-            displayError.title = "Erreur de Persistance";
-            displayError.message = `Une erreur est survenue lors d'une opération de ${parsed.operationType} sur ${parsed.path || 'la base de données'}.`;
-            displayError.details = parsed.error;
-            
-            if (parsed.error.includes('insufficient permissions')) {
-              displayError.message = "Accès refusé. Vous n'avez pas les permissions nécessaires pour cette action.";
-            } else if (parsed.error.includes('client is offline')) {
-              displayError.message = "Connexion perdue. Impossible de synchroniser les données avec le serveur.";
-            }
-          }
-        }
-      } catch (e) {
-        // Fallback to default if parsing fails
-      }
+      return (this as any).props.fallback;
+    }
 
       return (
         <div className="min-h-screen bg-[#1E1E2E] flex items-center justify-center p-6 font-sans text-[#E8E8F0]">
@@ -91,14 +64,14 @@ export class ErrorBoundary extends React.Component<Props, State> {
                   <AlertTriangle className="text-red-500" size={24} />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-semibold tracking-tight">{displayError.title}</h1>
-                  <p className="text-[#9898B0] text-sm">{displayError.message}</p>
+                  <h1 className="text-2xl font-semibold tracking-tight">Système Suspendu</h1>
+                  <p className="text-[#9898B0] text-sm">Une erreur critique a été détectée dans l'organisme numérique.</p>
                 </div>
               </div>
 
               <div className="bg-black/30 rounded-xl p-4 mb-8 font-mono text-xs overflow-auto max-h-48 border border-white/5">
                 <div className="text-red-400 mb-2 font-bold">
-                  {this.state.error?.name}: {displayError.details}
+                  {this.state.error?.name}: {this.state.error?.message}
                 </div>
                 <div className="text-[#6868A0] whitespace-pre">
                   {this.state.errorInfo?.componentStack}
@@ -125,7 +98,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             
             <div className="px-8 py-4 bg-black/20 border-t border-white/5 flex justify-between items-center text-[10px] text-[#6868A0] uppercase tracking-widest">
               <span>Ghost OS v15 Atomic</span>
-              <span>Error Code: {displayError.code}</span>
+              <span>Error Code: 0x{Math.floor(Math.random() * 0xFFFFFF).toString(16).toUpperCase()}</span>
             </div>
           </div>
         </div>

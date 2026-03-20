@@ -1,8 +1,8 @@
 import { Lucia } from "lucia";
-import { LibSQLAdapter } from "@lucia-auth/adapter-sqlite";
+import { BetterSqlite3Adapter } from "@lucia-auth/adapter-sqlite";
 import { db } from "./db";
 
-const adapter = new LibSQLAdapter(db, {
+const adapter = new BetterSqlite3Adapter(db, {
   user: "user",
   session: "session"
 });
