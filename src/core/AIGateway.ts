@@ -1,6 +1,5 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { SignalBus } from './SignalBus';
-import { CircuitBreaker } from './CircuitBreaker';
 import { GhostCortex, Tier } from './subsystems/GhostCortex';
 import { AtomMetricsTracker } from './subsystems/AtomMetricsTracker';
 import * as tf from '@tensorflow/tfjs';
@@ -16,7 +15,6 @@ export class AIGateway extends GhostAtomImpl {
   private mistralApiKey: string | undefined;
   private claudeApiKey: string | undefined;
   private tierMetrics: Map<AITier, AtomMetricsTracker> = new Map();
-  private tierBreakers: Map<AITier, CircuitBreaker> = new Map();
   private hasGPU: boolean = false;
   private gpuBackend: string = 'CPU';
   private webLLMEngine: MLCEngineInterface | null = null;
@@ -37,7 +35,6 @@ export class AIGateway extends GhostAtomImpl {
     this.claudeApiKey = (import.meta as any).env?.VITE_CLAUDE_API_KEY || process.env.CLAUDE_API_KEY;
     
     this.initTierMetrics();
-    this.initCircuitBreakers();
     this.checkGPU();
 
     // Initialize genes
@@ -68,13 +65,6 @@ export class AIGateway extends GhostAtomImpl {
   private initTierMetrics() {
     (['T0', 'T1', 'T2', 'T3', 'T4'] as AITier[]).forEach(tier => {
       this.tierMetrics.set(tier, new AtomMetricsTracker());
-    });
-  }
-
-  private initCircuitBreakers() {
-    (['T0', 'T1', 'T2', 'T3', 'T4'] as AITier[]).forEach(tier => {
-      const breaker = new CircuitBreaker(`cb-${tier.toLowerCase()}`, `Circuit Breaker ${tier}`);
-      this.tierBreakers.set(tier, breaker);
     });
   }
 
@@ -200,25 +190,12 @@ export class AIGateway extends GhostAtomImpl {
   private async executeTierWithMetrics(tier: AITier, prompt: string): Promise<{ text: string, tier: AITier }> {
     const start = Date.now();
     const metrics = this.tierMetrics.get(tier)!;
-    const breaker = this.tierBreakers.get(tier)!;
-
     try {
-      const result = await breaker.call(() => this.executeTier(tier, prompt));
+      const result = await this.executeTier(tier, prompt);
       metrics.trackExecution(Date.now() - start, false);
       return result;
-    } catch (e: any) {
+    } catch (e) {
       metrics.trackExecution(Date.now() - start, true);
-
-      // Emit signal when circuit opens so UI can show degraded-mode indicators
-      if (breaker.getState() === 'OPEN') {
-        SignalBus.getInstance().emit({
-          type: 'ai:circuit-open',
-          source: this.id,
-          payload: { tier, reason: e.message }
-        });
-        this.appendJournal(`Circuit breaker OPEN for tier ${tier}: ${e.message}`);
-      }
-
       throw e;
     }
   }

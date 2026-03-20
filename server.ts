@@ -15,115 +15,25 @@ import { ManifestValidator } from "./src/core/manifest/Validator";
 import { ManifestIntegrity } from "./src/core/manifest/Integrity";
 import { ManifestPaths } from "./src/core/manifest/ManifestPaths";
 import yaml from "js-yaml";
-import crypto from "crypto";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-// ── Rate Limiter ────────────────────────────────────────────────────────────
-// In-memory sliding window rate limiter for auth endpoints.
-// For production multi-node deployments, replace with Redis-backed store.
-const rateLimitStore = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const RATE_LIMIT_MAX_REQUESTS = 10; // max attempts per window
-
-function getRateLimitKey(ip: string, path: string): string {
-  return `${ip}:${path}`;
-}
-
-function isRateLimited(key: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitStore.get(key);
-
-  if (!entry || now > entry.resetTime) {
-    rateLimitStore.set(key, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    return false;
-  }
-
-  entry.count++;
-  return entry.count > RATE_LIMIT_MAX_REQUESTS;
-}
-
-// Periodically clean expired entries to prevent memory leaks
-setInterval(() => {
-  const now = Date.now();
-  for (const [key, entry] of rateLimitStore) {
-    if (now > entry.resetTime) rateLimitStore.delete(key);
-  }
-}, 60_000);
 
 async function startServer() {
   const app = new Hono();
   const PORT = env.PORT;
 
-  // ── Security Headers Middleware ──────────────────────────────────────────
-  app.use("*", async (c, next) => {
-    await next();
-    c.header("X-Content-Type-Options", "nosniff");
-    c.header("X-Frame-Options", "DENY");
-    c.header("X-XSS-Protection", "1; mode=block");
-    c.header("Referrer-Policy", "strict-origin-when-cross-origin");
-    c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-    if (process.env.NODE_ENV === "production") {
-      c.header("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");
-    }
-    c.header(
-      "Content-Security-Policy",
-      [
-        "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:",
-        "style-src 'self' 'unsafe-inline'",
-        "img-src 'self' data: blob:",
-        "connect-src 'self' ws: wss: https://*.turso.io https://api.mistral.ai https://api.anthropic.com",
-        "font-src 'self'",
-        "frame-ancestors 'none'",
-      ].join("; ")
-    );
-  });
-
-  // ── Request ID Middleware ───────────────────────────────────────────────
-  app.use("*", async (c, next) => {
-    const requestId = c.req.header("x-request-id") || crypto.randomUUID();
-    c.set("requestId" as any, requestId);
-    c.header("X-Request-Id", requestId);
-    await next();
-  });
-
-  // Logger Middleware (with request-id propagation)
+  // Logger Middleware
   app.use("*", async (c, next) => {
     const start = Date.now();
     await next();
     const ms = Date.now() - start;
     logger.info({
-      requestId: (c.get as any)("requestId"),
       method: c.req.method,
       url: c.req.url,
       status: c.res.status,
       duration: `${ms}ms`,
     });
-  });
-
-  // ── Rate Limiting Middleware for Auth Endpoints ──────────────────────────
-  app.use("/api/auth/signup", async (c, next) => {
-    if (c.req.method !== "POST") return next();
-    const ip = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "unknown";
-    const key = getRateLimitKey(ip, "/api/auth/signup");
-    if (isRateLimited(key)) {
-      logger.warn({ ip, path: "/api/auth/signup" }, "Rate limit exceeded");
-      return c.json({ message: "Too many requests. Please try again later." }, 429);
-    }
-    return next();
-  });
-
-  app.use("/api/auth/login", async (c, next) => {
-    if (c.req.method !== "POST") return next();
-    const ip = c.req.header("x-forwarded-for") || c.req.header("x-real-ip") || "unknown";
-    const key = getRateLimitKey(ip, "/api/auth/login");
-    if (isRateLimited(key)) {
-      logger.warn({ ip, path: "/api/auth/login" }, "Rate limit exceeded");
-      return c.json({ message: "Too many requests. Please try again later." }, 429);
-    }
-    return next();
   });
 
   // Manifest Watcher (Quick Win #2)
@@ -133,12 +43,12 @@ async function startServer() {
       persistent: true
     });
 
-    watcher.on("change", async (filePath) => {
+    watcher.on("change", (filePath) => {
       if (filePath.endsWith(".yaml") || filePath.endsWith(".yml")) {
         logger.debug(`[Manifest Watcher] File changed: ${filePath}`);
         try {
-          const content = await fs.promises.readFile(filePath, "utf8");
-
+          const content = fs.readFileSync(filePath, "utf8");
+          
           // Verify lock (Phase 1: Manifest Lock System)
           if (!ManifestIntegrity.verifyLock(filePath, content)) {
             logger.error({ filePath }, "❌ Manifest integrity check failed. Unauthorized change detected.");
@@ -159,13 +69,34 @@ async function startServer() {
     });
   }
 
+  // Rate Limiter for Auth (Phase 1)
+  const authRateLimit = new Map<string, { count: number; reset: number }>();
+  const AUTH_LIMIT = 10; // 10 requests
+  const AUTH_WINDOW = 60 * 1000; // per 1 minute
+
+  const rateLimiter = async (c: any, next: any) => {
+    const ip = c.req.header("x-forwarded-for") || "unknown";
+    const now = Date.now();
+    const record = authRateLimit.get(ip);
+
+    if (record && now < record.reset) {
+      if (record.count >= AUTH_LIMIT) {
+        return c.json({ message: "Trop de tentatives. Veuillez patienter." }, 429);
+      }
+      record.count++;
+    } else {
+      authRateLimit.set(ip, { count: 1, reset: now + AUTH_WINDOW });
+    }
+    await next();
+  };
+
   // API Routes
   app.get("/api/health", (c) => {
     return c.json({ status: "ok", version: "15.0-atomic", engine: "hono" });
   });
 
   // Authentication Routes
-  app.post("/api/auth/signup", async (c) => {
+  app.post("/api/auth/signup", rateLimiter, async (c) => {
     const { email, password, name } = await c.req.json();
     if (!email || !password || !name) {
       return c.json({ message: "Champs manquants" }, 400);
@@ -197,7 +128,7 @@ async function startServer() {
     }
   });
 
-  app.post("/api/auth/login", async (c) => {
+  app.post("/api/auth/login", rateLimiter, async (c) => {
     const { email, password } = await c.req.json();
     if (!email || !password) {
       return c.json({ message: "Champs manquants" }, 400);

@@ -10,7 +10,6 @@ import { GoalEngine } from './subsystems/GoalEngine';
 
 export class GhostAtomFactory {
   private static instance: GhostAtomFactory;
-  private static readonly MAX_NESTING_DEPTH = 10;
   private registry: GhostAtomRegistry;
 
   private constructor() {
@@ -24,17 +23,16 @@ export class GhostAtomFactory {
     return GhostAtomFactory.instance;
   }
 
+  private static readonly MAX_DEPTH = 5;
+
   public createAtom(config: any, depth: number = 0): GhostAtom {
-    if (depth > GhostAtomFactory.MAX_NESTING_DEPTH) {
-      throw new Error(
-        `Maximum atom nesting depth (${GhostAtomFactory.MAX_NESTING_DEPTH}) exceeded. ` +
-        `Check manifest for circular or excessively deep children definitions.`
-      );
+    if (depth > GhostAtomFactory.MAX_DEPTH) {
+      throw new Error(`Maximum atom composition depth reached (${GhostAtomFactory.MAX_DEPTH})`);
     }
 
     const atom = new GhostAtomImpl(config);
     this.registry.register(atom);
-
+    
     // Fractal Composition (parent-child edges)
     if (config.children && Array.from(config.children).length > 0) {
       config.children.forEach((childConfig: any) => {
@@ -42,7 +40,7 @@ export class GhostAtomFactory {
         atom.edges.push(child.id); // Parent -> Child edge
       });
     }
-
+    
     return atom;
   }
 
