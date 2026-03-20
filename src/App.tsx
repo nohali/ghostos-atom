@@ -32,6 +32,8 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { CommandPalette } from './components/CommandPalette';
 import { Wallpaper } from './components/Wallpaper';
 import { Toast } from './components/Toast';
+import { LockScreen } from './components/LockScreen';
+import { IPhoneMirroring } from './components/iPhoneMirroring';
 
 import { IVE_SPRINGS, Z_INDEX } from './config/designTokens';
 
@@ -40,6 +42,8 @@ export default function App() {
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [isLocked, setIsLocked] = useState(true);
+  const [isPhoneMirroringOpen, setIsPhoneMirroringOpen] = useState(false);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -131,6 +135,16 @@ export default function App() {
     registry.register(syncService);
     registry.register(accessControl);
     
+    // Listen for iPhone Mirroring toggle
+    const unsubPhone = signalBus.subscribe('iphone:toggle', () => {
+      setIsPhoneMirroringOpen(prev => !prev);
+    });
+
+    // Listen for lock screen
+    const unsubLock = signalBus.subscribe('screen:lock', () => {
+      setIsLocked(true);
+    });
+
     // Start systems
     Kernel.boot();
     evolution.start();
@@ -149,6 +163,16 @@ export default function App() {
         e.preventDefault();
         setIsCommandPaletteOpen(prev => !prev);
       }
+      // ⌃⌘Q : Lock Screen
+      if ((e.metaKey || e.ctrlKey) && e.key === 'q' && !e.shiftKey) {
+        e.preventDefault();
+        setIsLocked(true);
+      }
+      // ⌘⇧M : iPhone Mirroring
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === 'M') {
+        e.preventDefault();
+        setIsPhoneMirroringOpen(prev => !prev);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -157,6 +181,8 @@ export default function App() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       evolution.stop();
+      unsubPhone();
+      unsubLock();
     };
   }, []);
 
@@ -198,6 +224,12 @@ export default function App() {
         <Spotlight isOpen={isSpotlightOpen} onClose={() => setIsSpotlightOpen(false)} />
         <CommandPalette isOpen={isCommandPaletteOpen} onClose={() => setIsCommandPaletteOpen(false)} />
         <Toast />
+
+        {/* macOS Sequoia: iPhone Mirroring */}
+        <IPhoneMirroring isOpen={isPhoneMirroringOpen} onClose={() => setIsPhoneMirroringOpen(false)} />
+
+        {/* iOS 18: Lock Screen */}
+        <LockScreen isLocked={isLocked} onUnlock={() => setIsLocked(false)} />
       </div>
     </ErrorBoundary>
   );

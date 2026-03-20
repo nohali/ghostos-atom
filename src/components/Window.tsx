@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, useDragControls } from 'motion/react';
-import { X, Minus, Square, Maximize2 } from 'lucide-react';
+import { X, Minus, Square, Maximize2, LayoutGrid } from 'lucide-react';
 import { SnapMode } from '../core/WindowManager';
+import { TilingMenu } from './TilingMenu';
 
 interface WindowProps {
   id: string;
@@ -39,8 +40,11 @@ export const Window: React.FC<WindowProps> = ({
   onSnap
 }) => {
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isTilingMenuOpen, setIsTilingMenuOpen] = useState(false);
+  const [tilingMenuPos, setTilingMenuPos] = useState({ x: 0, y: 0 });
   const dragControls = useDragControls();
   const windowRef = useRef<HTMLDivElement>(null);
+  const greenBtnRef = useRef<HTMLButtonElement>(null);
 
   if (isMinimized) return null;
 
@@ -222,12 +226,23 @@ export const Window: React.FC<WindowProps> = ({
           >
             <Minus size={7} className="opacity-0 group-hover/btn:opacity-100 text-black/60 stroke-[3px]" aria-hidden="true" />
           </button>
-          <button 
+          <button
+            ref={greenBtnRef}
             className="w-3 h-3 rounded-full bg-[#27C93F] border border-black/5 flex items-center justify-center group/btn active:brightness-75 transition-all shadow-sm"
-            onClick={() => setIsMaximized(!isMaximized)}
-            aria-label={isMaximized ? `Restaurer ${title}` : `Agrandir ${title}`}
+            onClick={(e) => {
+              if (e.altKey) {
+                setIsMaximized(!isMaximized);
+              } else {
+                const rect = greenBtnRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setTilingMenuPos({ x: rect.left - 60, y: rect.bottom + 8 });
+                }
+                setIsTilingMenuOpen(!isTilingMenuOpen);
+              }
+            }}
+            aria-label={`Options de disposition pour ${title}`}
           >
-            <Maximize2 size={7} className="opacity-0 group-hover/btn:opacity-100 text-black/60 stroke-[3px]" aria-hidden="true" />
+            <LayoutGrid size={6} className="opacity-0 group-hover/btn:opacity-100 text-black/60 stroke-[3px]" aria-hidden="true" />
           </button>
         </div>
 
@@ -247,6 +262,24 @@ export const Window: React.FC<WindowProps> = ({
       <div className={`flex-1 overflow-auto bg-white/[0.02] ${MAC_OS.vibrancy}`}>
         {children}
       </div>
+
+      {/* macOS Sequoia Tiling Menu */}
+      <TilingMenu
+        isOpen={isTilingMenuOpen}
+        onClose={() => setIsTilingMenuOpen(false)}
+        onSelect={(mode) => {
+          if (mode === 'none') {
+            setIsMaximized(false);
+            onUpdate({ snapMode: 'none' });
+          } else if (mode === 'maximize') {
+            setIsMaximized(true);
+          } else if (onSnap) {
+            setIsMaximized(false);
+            onSnap(mode);
+          }
+        }}
+        position={tilingMenuPos}
+      />
     </motion.div>
   );
 };
