@@ -9,26 +9,12 @@ export interface Signal {
   timestamp: number;
 }
 
-/**
- * Abstract interface for the SignalBus.
- * Current implementation is in-memory (below). To scale to multiple nodes,
- * implement this interface backed by Redis Pub/Sub, NATS, or another
- * distributed message broker — all consumers use ISignalBus, so no
- * application code needs to change.
- */
-export interface ISignalBus {
-  emit(signal: Partial<Signal> & { type: string; source: string }): void;
-  subscribe(type: string, callback: (signal: Signal) => void): () => void;
-}
-
-export class SignalBus extends GhostAtomImpl implements ISignalBus {
+export class SignalBus extends GhostAtomImpl {
   private static instance: SignalBus;
   private subscribers: Map<string, Set<(signal: Signal) => void>> = new Map();
   private signalQueue: Signal[] = [];
   private batchInterval: number = 16; // 60fps batching
   private timer: any;
-  private signalsProcessed: number = 0;
-  private metricsTimer: any;
 
   constructor() {
     super({
@@ -51,7 +37,6 @@ export class SignalBus extends GhostAtomImpl implements ISignalBus {
 
     this.activate();
     this.startBatching();
-    this.startMetricsEmission();
   }
 
   public static getInstance(): SignalBus {
@@ -99,27 +84,12 @@ export class SignalBus extends GhostAtomImpl implements ISignalBus {
     }
   }
 
-  private startMetricsEmission() {
-    // Emit throughput metrics every 60 seconds
-    this.metricsTimer = setInterval(() => {
-      const subscriberCount = Array.from(this.subscribers.values())
-        .reduce((sum, set) => sum + set.size, 0);
-      this.appendJournal(
-        `[Metrics] signals_processed=${this.signalsProcessed} ` +
-        `queue_depth=${this.signalQueue.length} ` +
-        `subscriber_count=${subscriberCount}`
-      );
-      this.signalsProcessed = 0;
-    }, 60_000);
-  }
-
   private processQueue() {
     if (this.signalQueue.length === 0) return;
 
     // Use a local batch to avoid holding up the queue
     const currentBatch = this.signalQueue;
     this.signalQueue = [];
-    this.signalsProcessed += currentBatch.length;
 
     // Batch processing for better performance
     for (let i = 0; i < currentBatch.length; i++) {
