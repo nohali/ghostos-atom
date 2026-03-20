@@ -1,15 +1,16 @@
 import React, { useRef, useState, useEffect, useMemo } from 'react';
 import { motion, useMotionValue, useSpring, useTransform, MotionValue, AnimatePresence } from 'motion/react';
-import { 
-  FileText, 
-  Mail, 
-  Search, 
-  Terminal, 
-  Settings, 
-  Calendar, 
+import {
+  FileText,
+  Mail,
+  Search,
+  Terminal,
+  Settings,
+  Calendar,
   Eye,
   Plus,
-  Milestone
+  Milestone,
+  Smartphone
 } from 'lucide-react';
 import { WindowManager } from '../core/WindowManager';
 import { IVE_SPRINGS, Z_INDEX, COLORS } from '../config/designTokens';
@@ -23,9 +24,10 @@ interface DockItemProps {
   isOpen?: boolean;
   mouseX: MotionValue<number>;
   gradientClass?: string;
+  badge?: number;
 }
 
-const DockItem: React.FC<DockItemProps> = ({ appId, icon, label, onClick, isOpen, mouseX, gradientClass }) => {
+const DockItem: React.FC<DockItemProps> = ({ appId, icon, label, onClick, isOpen, mouseX, gradientClass, badge }) => {
   const ref = useRef<HTMLDivElement>(null);
   const [fitness, setFitness] = useState(0.8);
   const [isHovered, setIsHovered] = useState(false);
@@ -127,14 +129,23 @@ const DockItem: React.FC<DockItemProps> = ({ appId, icon, label, onClick, isOpen
           {React.cloneElement(icon as React.ReactElement<any>, { size: '100%', strokeWidth: 2 })}
         </motion.div>
         
-        {/* Fitness Indicator Dot */}
-        <div 
-          className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-black/20"
-          style={{ 
-            backgroundColor: getFitnessColor(fitness),
-            boxShadow: `0 0 10px ${getFitnessColor(fitness)}`
-          }}
-        />
+        {/* Notification Badge (macOS Sequoia) */}
+        {badge && badge > 0 ? (
+          <div className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--alert-coral)] text-white text-[10px] font-bold flex items-center justify-center border-2 border-black/20 notification-badge z-10"
+            style={{ boxShadow: '0 2px 8px rgba(255,59,48,0.4)' }}
+          >
+            {badge > 99 ? '99+' : badge}
+          </div>
+        ) : (
+          /* Fitness Indicator Dot */
+          <div
+            className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full border border-black/20"
+            style={{
+              backgroundColor: getFitnessColor(fitness),
+              boxShadow: `0 0 10px ${getFitnessColor(fitness)}`
+            }}
+          />
+        )}
       </motion.div>
 
       {/* Active Indicator */}
@@ -183,13 +194,17 @@ export const Dock: React.FC = () => {
         className="glass-ultraThick px-4 py-3 rounded-[32px] flex items-end gap-3 ghost-shadow-lg border border-white/20"
       >
         <DockItem appId="notes-app" mouseX={mouseX} icon={<FileText />} label="Notes" isOpen={isAppOpen('notes-app')} onClick={() => handleAppClick('notes-app', 'Notes')} gradientClass="gradient-notes" />
-        <DockItem appId="mail-app" mouseX={mouseX} icon={<Mail />} label="Mail" isOpen={isAppOpen('mail-app')} onClick={() => handleAppClick('mail-app', 'Mail')} gradientClass="gradient-mail" />
+        <DockItem appId="mail-app" mouseX={mouseX} icon={<Mail />} label="Mail" isOpen={isAppOpen('mail-app')} onClick={() => handleAppClick('mail-app', 'Mail')} gradientClass="gradient-mail" badge={3} />
         <DockItem appId="finder-app" mouseX={mouseX} icon={<Search />} label="Finder" isOpen={isAppOpen('finder-app')} onClick={() => handleAppClick('finder-app', 'Finder')} gradientClass="gradient-finder" />
         <DockItem appId="terminal-app" mouseX={mouseX} icon={<Terminal />} label="Terminal" isOpen={isAppOpen('terminal-app')} onClick={() => handleAppClick('terminal-app', 'Terminal')} gradientClass="gradient-terminal" />
         <DockItem appId="calendar-app" mouseX={mouseX} icon={<Calendar />} label="Calendrier" isOpen={isAppOpen('calendar-app')} onClick={() => handleAppClick('calendar-app', 'Calendrier')} gradientClass="gradient-calendar" />
         <DockItem appId="settings-app" mouseX={mouseX} icon={<Settings />} label="Réglages" isOpen={isAppOpen('settings-app')} onClick={() => handleAppClick('settings-app', 'Réglages')} gradientClass="gradient-settings" />
         <DockItem appId="roadmap-app" mouseX={mouseX} icon={<Milestone />} label="Roadmap" isOpen={isAppOpen('roadmap-app')} onClick={() => handleAppClick('roadmap-app', 'Roadmap')} gradientClass="gradient-roadmap" />
         
+        <DockItem appId="phone-mirror" mouseX={mouseX} icon={<Smartphone />} label="iPhone" onClick={() => {
+          import('../core/SignalBus').then(m => m.SignalBus.getInstance().emit({ type: 'iphone:toggle', source: 'dock' }));
+        }} gradientClass="gradient-phone" />
+
         <div className="w-[1px] h-12 bg-white/10 mx-1 self-center" />
         
         <DockItem appId="universal-new" mouseX={mouseX} icon={<Plus />} label="Nouveau" onClick={() => {

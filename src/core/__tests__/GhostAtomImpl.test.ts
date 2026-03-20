@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { GhostAtomImpl } from '../GhostAtomImpl';
+import { AtomIdentity } from '../../types/atom';
 
-function createAtom(overrides: Partial<Parameters<typeof GhostAtomImpl['prototype']['constructor']>[0]> = {}) {
+function createAtom(overrides: Partial<AtomIdentity> = {}) {
   return new GhostAtomImpl({
     id: 'test-atom',
     label: 'Test Atom',
@@ -11,8 +12,8 @@ function createAtom(overrides: Partial<Parameters<typeof GhostAtomImpl['prototyp
     level: 'L0',
     layer: 'infra',
     profile: 'standard',
-    ...overrides
-  });
+    ...overrides,
+  } as AtomIdentity);
 }
 
 describe('GhostAtomImpl', () => {

@@ -3,7 +3,8 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Window } from './Window';
 import { WindowManager, WindowState } from '../core/WindowManager';
 import { YamlAppRenderer } from './YamlAppRenderer';
-import { FileText, Mail, Terminal, Settings, Activity, Search, Command, Eye, Layout } from 'lucide-react';
+import { FileText, Mail, Terminal, Settings, Activity, Search, Command, Eye, Layout, LayoutGrid } from 'lucide-react';
+import { DesktopWidgets } from './DesktopWidgets';
 
 import { NotesApp } from './NotesApp';
 import { MailApp } from './MailApp';
@@ -16,6 +17,7 @@ import { Milestone } from 'lucide-react';
 export const Desktop: React.FC = () => {
   const [windows, setWindows] = useState<WindowState[]>([]);
   const [showStageManager, setShowStageManager] = useState(true);
+  const [showWidgets, setShowWidgets] = useState(true);
   const [quickLookItem, setQuickLookItem] = useState<any>(null);
   const windowManager = WindowManager.getInstance();
 
@@ -98,13 +100,29 @@ export const Desktop: React.FC = () => {
 
       <div className="flex-1 relative p-4">
         {/* Desktop Icons */}
-        <div className="grid grid-flow-col grid-rows-6 gap-6 w-fit pointer-events-auto">
-          <DesktopIcon icon={<FileText />} label="Notes" onClick={() => windowManager.openApp('notes-app', 'Notes')} gradientClass="gradient-notes" />
-          <DesktopIcon icon={<Mail />} label="Mail" onClick={() => windowManager.openApp('mail-app', 'Mail')} gradientClass="gradient-mail" />
-          <DesktopIcon icon={<Terminal />} label="Terminal" onClick={() => windowManager.openApp('terminal-app', 'Terminal')} gradientClass="gradient-terminal" />
-          <DesktopIcon icon={<Settings />} label="Réglages" onClick={() => windowManager.openApp('settings-app', 'Réglages')} gradientClass="gradient-settings" />
-          <DesktopIcon icon={<Eye />} label="Observatory" onClick={() => windowManager.openApp('observatory-app', 'Observatory')} gradientClass="gradient-observatory" />
-          <DesktopIcon icon={<Milestone />} label="Roadmap" onClick={() => windowManager.openApp('roadmap-app', 'Roadmap')} gradientClass="gradient-roadmap" />
+        <div className="flex gap-8">
+          <div className="grid grid-flow-col grid-rows-6 gap-6 w-fit pointer-events-auto">
+            <DesktopIcon icon={<FileText />} label="Notes" onClick={() => windowManager.openApp('notes-app', 'Notes')} gradientClass="gradient-notes" />
+            <DesktopIcon icon={<Mail />} label="Mail" onClick={() => windowManager.openApp('mail-app', 'Mail')} gradientClass="gradient-mail" />
+            <DesktopIcon icon={<Terminal />} label="Terminal" onClick={() => windowManager.openApp('terminal-app', 'Terminal')} gradientClass="gradient-terminal" />
+            <DesktopIcon icon={<Settings />} label="Réglages" onClick={() => windowManager.openApp('settings-app', 'Réglages')} gradientClass="gradient-settings" />
+            <DesktopIcon icon={<Eye />} label="Observatory" onClick={() => windowManager.openApp('observatory-app', 'Observatory')} gradientClass="gradient-observatory" />
+            <DesktopIcon icon={<Milestone />} label="Roadmap" onClick={() => windowManager.openApp('roadmap-app', 'Roadmap')} gradientClass="gradient-roadmap" />
+          </div>
+
+          {/* macOS Sonoma/Sequoia Desktop Widgets */}
+          <AnimatePresence>
+            {showWidgets && windows.length === 0 && (
+              <motion.div
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 20 }}
+                className="pointer-events-auto"
+              >
+                <DesktopWidgets />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Windows Layer */}
