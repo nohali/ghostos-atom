@@ -1,0 +1,53 @@
+id: genome:analytics:insights
+label: Insights Engine Genome
+category: service
+profile: standard
+layer: L1
+traits:
+  - genome
+  - analytics
+  - insights
+  - monitoring
+
+genes:
+  # Storage
+  max_entries:
+    value: 10000
+    range: [1000, 100000]
+    mutationRate: 0.01
+  aggregation_cache_ttl_ms:
+    value: 60000
+    range: [10000, 300000]
+    mutationRate: 0.02
+
+  # Alert thresholds
+  cost_alert_threshold:
+    value: 10.0
+    range: [1.0, 100.0]
+    mutationRate: 0.05
+  latency_alert_threshold_ms:
+    value: 5000
+    range: [1000, 30000]
+    mutationRate: 0.03
+  error_rate_alert_threshold:
+    value: 0.1
+    range: [0.01, 0.5]
+    mutationRate: 0.03
+
+  # Sampling (for high-traffic scenarios)
+  sampling_rate:
+    value: 1.0
+    range: [0.01, 1.0]
+    mutationRate: 0.02
+
+  # Visual (isVisual: true for Observatory dashboard)
+  dashboard_refresh_interval_ms:
+    value: 5000
+    range: [1000, 30000]
+    mutationRate: 0.02
+    isVisual: true
+  chart_animation_speed:
+    value: 1.0
+    range: [0.5, 2.0]
+    mutationRate: 0.05
+    isVisual: true

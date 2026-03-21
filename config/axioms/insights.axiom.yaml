@@ -1,0 +1,109 @@
+id: axiom:insights
+label: Insights & Analytics
+category: analytics
+profile: standard
+layer: L1
+traits:
+  - axiom
+  - insights
+  - analytics
+  - monitoring
+
+children:
+  - id: axiom:insights:dashboard
+    label: Open Insights Dashboard
+    category: reflex
+    profile: slim
+    layer: L1
+    traits:
+      - axiom
+      - reflex
+      - insights
+    riskLevel: low
+    intents:
+      fr:
+        - pattern: "^(montre|affiche|ouvre)\\s+(les\\s+)?insights$"
+        - pattern: "^tableau\\s+de\\s+bord\\s+(ia|ai)$"
+        - pattern: "^analytics$"
+      en:
+        - pattern: "^(show|open|display)\\s+insights$"
+        - pattern: "^ai\\s+dashboard$"
+        - pattern: "^analytics$"
+
+  - id: axiom:insights:cost
+    label: Show AI Cost Summary
+    category: reflex
+    profile: slim
+    layer: L1
+    traits:
+      - axiom
+      - reflex
+      - insights
+      - cost
+    riskLevel: low
+    intents:
+      fr:
+        - pattern: "^(combien|co[uû]t).*\\b(ia|ai)\\b"
+        - pattern: "^budget\\s+ia$"
+      en:
+        - pattern: "^(how\\s+much|cost).*\\b(ai|provider)\\b"
+        - pattern: "^ai\\s+budget$"
+
+  - id: axiom:insights:providers
+    label: List AI Providers
+    category: reflex
+    profile: slim
+    layer: L1
+    traits:
+      - axiom
+      - reflex
+      - insights
+      - providers
+    riskLevel: low
+    intents:
+      fr:
+        - pattern: "^(liste|montre|quels)\\s+(les\\s+)?providers?$"
+        - pattern: "^fournisseurs\\s+(ia|ai)$"
+      en:
+        - pattern: "^(list|show|which)\\s+providers?$"
+        - pattern: "^ai\\s+providers$"
+
+  - id: axiom:insights:switch-provider
+    label: Switch AI Provider
+    category: reflex
+    profile: slim
+    layer: L1
+    traits:
+      - axiom
+      - reflex
+      - insights
+      - routing
+    riskLevel: medium
+    intents:
+      fr:
+        - pattern: "^(utilise|bascule|switch)\\s+(sur|vers|to)\\s+(.+)$"
+          entities:
+            provider: "$3"
+      en:
+        - pattern: "^(use|switch\\s+to|change\\s+to)\\s+(.+)$"
+          entities:
+            provider: "$2"
+
+  - id: axiom:insights:devices
+    label: Show Devices
+    category: reflex
+    profile: slim
+    layer: L1
+    traits:
+      - axiom
+      - reflex
+      - insights
+      - devices
+    riskLevel: low
+    intents:
+      fr:
+        - pattern: "^(liste|montre|quels)\\s+(les\\s+)?appareils$"
+        - pattern: "^devices?$"
+      en:
+        - pattern: "^(list|show)\\s+devices?$"
+        - pattern: "^my\\s+devices$"
