@@ -1,0 +1,61 @@
+id: genome:providers:multicloud
+label: Multicloud Provider Genome
+category: service
+profile: standard
+layer: L1
+traits:
+  - genome
+  - multicloud
+  - multi-provider
+  - agnostic
+
+genes:
+  # Routing strategy weights (sum should approach 1.0)
+  routing_cost_weight:
+    value: 0.3
+    range: [0, 1]
+    mutationRate: 0.05
+  routing_latency_weight:
+    value: 0.3
+    range: [0, 1]
+    mutationRate: 0.05
+  routing_reliability_weight:
+    value: 0.4
+    range: [0, 1]
+    mutationRate: 0.05
+
+  # Health check
+  health_check_interval_ms:
+    value: 60000
+    range: [10000, 300000]
+    mutationRate: 0.02
+
+  # Fallback behavior
+  fallback_max_retries:
+    value: 3
+    range: [1, 5]
+    mutationRate: 0.02
+  cross_tier_fallback_enabled:
+    value: 1
+    range: [0, 1]
+    mutationRate: 0.01
+
+  # Provider-specific thresholds
+  provider_timeout_default_ms:
+    value: 10000
+    range: [3000, 30000]
+    mutationRate: 0.03
+  provider_rate_limit_cooldown_ms:
+    value: 60000
+    range: [10000, 300000]
+    mutationRate: 0.02
+
+  # Cost optimization
+  daily_cost_budget:
+    value: 50.0
+    range: [1.0, 500.0]
+    mutationRate: 0.02
+  prefer_free_providers:
+    value: 0.3
+    range: [0, 1]
+    mutationRate: 0.05

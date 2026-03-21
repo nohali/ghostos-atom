@@ -12,6 +12,9 @@ import { StreamStage } from './pipeline/StreamStage';
 import { FeedbackStage } from './pipeline/FeedbackStage';
 import { PipelineOrchestrator } from './PipelineOrchestrator';
 import { GhostAtomFactory } from './GhostAtomFactory';
+import { ProviderRegistry } from './ProviderRegistry';
+import { DeviceAtom } from './DeviceAtom';
+import { InsightsEngine } from './InsightsEngine';
 import * as Orchestrators from './orchestrators';
 
 export class BootDAG extends GhostAtomImpl {
@@ -52,6 +55,20 @@ export class BootDAG extends GhostAtomImpl {
         this.bootStage(['signal-bus']),
         this.bootStage(['cache-service']),
         this.bootStage(['circuit-breaker'])
+      ]);
+
+      // Stage 1.5: Multi-device & Provider infrastructure
+      this.appendJournal('Stage 1.5: Multi-device & Provider Registry...');
+      const deviceAtom = DeviceAtom.getInstance();
+      this.registry.register(deviceAtom);
+      const providerRegistry = ProviderRegistry.getInstance();
+      this.registry.register(providerRegistry);
+      const insightsEngine = InsightsEngine.getInstance();
+      this.registry.register(insightsEngine);
+      await Promise.all([
+        this.bootStage(['device-manager']),
+        this.bootStage(['provider-registry']),
+        this.bootStage(['insights-engine'])
       ]);
 
       // Stage 2: Gateways (Parallel after L0)
