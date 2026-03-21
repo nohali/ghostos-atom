@@ -35,6 +35,7 @@ import { Toast } from './components/Toast';
 import { Launchpad } from './components/Launchpad';
 
 import { IVE_SPRINGS, Z_INDEX } from './config/designTokens';
+import { GUIBridge } from './core/gui/GUIBridge';
 
 export default function App() {
   const [isSpotlightOpen, setIsSpotlightOpen] = useState(false);
@@ -169,6 +170,7 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+      <GUIBridge />
       <VisualGeneSync />
       <div className="w-screen h-screen overflow-hidden bg-[var(--background)] relative selection:bg-[var(--ghost-blue)]/30 selection:text-[var(--text-primary)]">
         {/* Pixel Quality Noise Overlay */}

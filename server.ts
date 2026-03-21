@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import chokidar from "chokidar";
+import { WebSocketServer, WebSocket } from "ws";
 import { lucia } from "./src/lib/auth";
 import { db } from "./src/lib/db";
 import { env } from "./src/core/env";
@@ -15,6 +16,13 @@ import { ManifestValidator } from "./src/core/manifest/Validator";
 import { ManifestIntegrity } from "./src/core/manifest/Integrity";
 import { ManifestPaths } from "./src/core/manifest/ManifestPaths";
 import yaml from "js-yaml";
+import type {
+  GUIAction,
+  SessionConfig,
+  AgentLoopConfig,
+  WSClientMessage,
+  WSServerMessage,
+} from "./src/types/gui-control";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -212,6 +220,205 @@ async function startServer() {
     return c.json({ changes: [], timestamp: Date.now() });
   });
 
+  // ─── GUI Control API ───────────────────────────────────────────
+  // Lazy-loaded GUIControlAtom (initialized on first API call)
+  let guiControl: any = null;
+  const getGUIControl = async () => {
+    if (!guiControl) {
+      const { GUIControlAtom } = await import("./src/core/gui/GUIControlAtom");
+      guiControl = GUIControlAtom.getInstance();
+    }
+    return guiControl;
+  };
+
+  // API Key auth middleware for GUI routes
+  const guiAuth = async (c: any, next: any) => {
+    const authHeader = c.req.header("Authorization") || "";
+    const apiKey = authHeader.replace("Bearer ", "").trim();
+
+    if (!apiKey) {
+      // Fall back to session auth
+      const sessionId = lucia.readSessionCookie(c.req.header("Cookie") ?? "");
+      if (!sessionId) {
+        return c.json({ error: "Unauthorized. Provide API key or session cookie." }, 401);
+      }
+      const { session } = await lucia.validateSession(sessionId);
+      if (!session) {
+        return c.json({ error: "Invalid session" }, 401);
+      }
+    }
+    // API key validation: accept any non-empty key for now
+    // TODO: validate against stored API keys in database
+    await next();
+  };
+
+  // POST /api/gui/sessions - Create a new AI agent session
+  app.post("/api/gui/sessions", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const body = await c.req.json().catch(() => ({}));
+    const agentId = body.agentId || "anonymous";
+    const config: Partial<SessionConfig> = body.config || {};
+
+    try {
+      const session = ctrl.createSession(agentId, config);
+      logger.info({ sessionId: session.id, agentId }, "GUI session created");
+      return c.json({ session });
+    } catch (e: any) {
+      return c.json({ error: e.message }, 400);
+    }
+  });
+
+  // GET /api/gui/sessions - List all sessions
+  app.get("/api/gui/sessions", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    return c.json({ sessions: ctrl.listSessions() });
+  });
+
+  // GET /api/gui/sessions/:id - Get session details
+  app.get("/api/gui/sessions/:id", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const session = ctrl.getSession(c.req.param("id"));
+    if (!session) return c.json({ error: "Session not found" }, 404);
+    return c.json({ session });
+  });
+
+  // DELETE /api/gui/sessions/:id - Terminate a session
+  app.delete("/api/gui/sessions/:id", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    ctrl.terminateSession(c.req.param("id"));
+    return c.json({ success: true });
+  });
+
+  // POST /api/gui/sessions/:id/action - Execute a GUI action
+  app.post("/api/gui/sessions/:id/action", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const sessionId = c.req.param("id");
+    const body = await c.req.json();
+    const action: GUIAction = body.action || body;
+
+    if (!action || !action.type) {
+      return c.json({ error: "Missing action.type" }, 400);
+    }
+
+    const result = await ctrl.executeAction(sessionId, action);
+    return c.json({ result });
+  });
+
+  // POST /api/gui/sessions/:id/batch - Execute multiple actions
+  app.post("/api/gui/sessions/:id/batch", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const sessionId = c.req.param("id");
+    const { actions } = await c.req.json();
+
+    if (!Array.isArray(actions)) {
+      return c.json({ error: "actions must be an array" }, 400);
+    }
+
+    const results = await ctrl.executeBatch(sessionId, actions);
+    return c.json({
+      results,
+      totalDurationMs: results.reduce((sum: number, r: any) => sum + r.durationMs, 0),
+    });
+  });
+
+  // GET /api/gui/sessions/:id/screen - Get current screen state
+  app.get("/api/gui/sessions/:id/screen", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const sessionId = c.req.param("id");
+    const screen = await ctrl.getScreenState(sessionId);
+
+    if (!screen) {
+      return c.json({ error: "Unable to capture screen. Session invalid or bridge disconnected." }, 400);
+    }
+
+    return c.json({ screen });
+  });
+
+  // GET /api/gui/sessions/:id/elements - Get accessibility tree
+  app.get("/api/gui/sessions/:id/elements", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const sessionId = c.req.param("id");
+    const windowId = c.req.query("windowId");
+    const elements = await ctrl.getElements(sessionId, windowId);
+    return c.json({ elements });
+  });
+
+  // POST /api/gui/sessions/:id/agent/start - Start agent loop
+  app.post("/api/gui/sessions/:id/agent/start", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const sessionId = c.req.param("id");
+    const config: AgentLoopConfig = await c.req.json();
+
+    if (!config.task || !config.provider) {
+      return c.json({ error: "task and provider are required" }, 400);
+    }
+
+    try {
+      const state = await ctrl.startAgentLoop(sessionId, {
+        maxSteps: 20,
+        screenshotBeforeAction: true,
+        delayBetweenStepsMs: 500,
+        ...config,
+      });
+      return c.json({ state });
+    } catch (e: any) {
+      return c.json({ error: e.message }, 400);
+    }
+  });
+
+  // POST /api/gui/sessions/:id/agent/stop - Stop agent loop
+  app.post("/api/gui/sessions/:id/agent/stop", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    ctrl.stopAgentLoop(c.req.param("id"));
+    return c.json({ success: true });
+  });
+
+  // POST /api/gui/sessions/:id/agent/pause - Pause agent loop
+  app.post("/api/gui/sessions/:id/agent/pause", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    ctrl.pauseAgentLoop(c.req.param("id"));
+    return c.json({ success: true });
+  });
+
+  // POST /api/gui/sessions/:id/agent/resume - Resume agent loop
+  app.post("/api/gui/sessions/:id/agent/resume", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    ctrl.resumeAgentLoop(c.req.param("id"));
+    return c.json({ success: true });
+  });
+
+  // GET /api/gui/sessions/:id/agent/state - Get agent loop state
+  app.get("/api/gui/sessions/:id/agent/state", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const state = ctrl.getAgentLoopState(c.req.param("id"));
+    if (!state) return c.json({ error: "No agent loop running" }, 404);
+    return c.json({ state });
+  });
+
+  // POST /api/gui/sessions/:id/hitl/approve - Approve HITL gate
+  app.post("/api/gui/sessions/:id/hitl/approve", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    ctrl.approveHITL(c.req.param("id"));
+    return c.json({ success: true });
+  });
+
+  // POST /api/gui/sessions/:id/hitl/reject - Reject HITL gate
+  app.post("/api/gui/sessions/:id/hitl/reject", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    const { reason } = await c.req.json().catch(() => ({ reason: undefined }));
+    ctrl.rejectHITL(c.req.param("id"), reason);
+    return c.json({ success: true });
+  });
+
+  // GET /api/gui/bridge/status - Check if browser bridge is connected
+  app.get("/api/gui/bridge/status", guiAuth, async (c) => {
+    const ctrl = await getGUIControl();
+    return c.json({
+      connected: ctrl.isBridgeConnected(),
+      sessions: ctrl.listSessions().length,
+    });
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
@@ -238,13 +445,118 @@ async function startServer() {
     // Hono serveStatic can be used here
   }
 
-  serve({
+  const server = serve({
     fetch: app.fetch,
     port: PORT,
     hostname: "0.0.0.0"
   }, (info) => {
     logger.info(`Ghost OS v15 Hono Server running on http://localhost:${info.port}`);
   });
+
+  // ─── WebSocket Server for GUI streaming ───────────────────────
+  const wss = new WebSocketServer({ server: server as any, path: "/ws/gui" });
+
+  wss.on("connection", async (ws: WebSocket, req) => {
+    const url = new URL(req.url || "/", `http://localhost:${PORT}`);
+    const sessionId = url.searchParams.get("sessionId");
+    const apiKey = url.searchParams.get("apiKey");
+
+    if (!sessionId) {
+      ws.send(JSON.stringify({ type: "error", message: "Missing sessionId parameter" }));
+      ws.close();
+      return;
+    }
+
+    // Basic auth check
+    if (!apiKey) {
+      ws.send(JSON.stringify({ type: "error", message: "Missing apiKey parameter" }));
+      ws.close();
+      return;
+    }
+
+    const ctrl = await getGUIControl();
+    const session = ctrl.getSession(sessionId);
+
+    if (!session) {
+      ws.send(JSON.stringify({ type: "error", message: "Session not found", code: "SESSION_NOT_FOUND" }));
+      ws.close();
+      return;
+    }
+
+    logger.info({ sessionId }, "WebSocket GUI client connected");
+
+    // Register this WS client for session broadcasts
+    const unregister = ctrl.registerWSClient(sessionId, (msg: WSServerMessage) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(msg));
+      }
+    });
+
+    ws.on("message", async (data: Buffer) => {
+      try {
+        const msg: WSClientMessage = JSON.parse(data.toString());
+
+        switch (msg.type) {
+          case "ping":
+            ws.send(JSON.stringify({ type: "pong" }));
+            break;
+
+          case "action": {
+            const result = await ctrl.executeAction(sessionId, msg.payload);
+            const response: WSServerMessage = {
+              type: "action_result",
+              result,
+              requestId: msg.requestId,
+            };
+            ws.send(JSON.stringify(response));
+            break;
+          }
+
+          case "agent_start": {
+            const state = await ctrl.startAgentLoop(sessionId, msg.config);
+            ws.send(JSON.stringify({ type: "agent_state", state }));
+            break;
+          }
+
+          case "agent_stop":
+            ctrl.stopAgentLoop(sessionId);
+            break;
+
+          case "agent_pause":
+            ctrl.pauseAgentLoop(sessionId);
+            break;
+
+          case "agent_resume":
+            ctrl.resumeAgentLoop(sessionId);
+            break;
+
+          case "hitl_approve":
+            ctrl.approveHITL(sessionId);
+            break;
+
+          case "hitl_reject":
+            ctrl.rejectHITL(sessionId, msg.reason);
+            break;
+
+          default:
+            ws.send(JSON.stringify({
+              type: "error",
+              message: `Unknown message type: ${(msg as any).type}`,
+            }));
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        ws.send(JSON.stringify({ type: "error", message }));
+      }
+    });
+
+    ws.on("close", () => {
+      unregister();
+      logger.info({ sessionId }, "WebSocket GUI client disconnected");
+    });
+  });
+
+  logger.info("WebSocket GUI server ready on /ws/gui");
 }
 
 startServer();
