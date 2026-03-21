@@ -25,10 +25,11 @@ export class FeedbackStage extends GhostAtomImpl {
     const start = Date.now();
     this.isExecuting = true;
     try {
-      this.appendJournal(`[Feedback] Processing feedback for result: ${input.result.substring(0, 20)}...`);
+      const safeResult = input.result || '';
+      this.appendJournal(`[Feedback] Processing feedback for result: ${safeResult.substring(0, 20)}...`);
       
       // Mock feedback logic: if result is long enough, it's a success
-      const success = input.result.length > 5;
+      const success = safeResult.length > 5;
       const score = success ? 1.0 : 0.2;
       
       this.appendJournal(`[Feedback] Result: ${success ? 'Success' : 'Failure'} (Score: ${score})`);

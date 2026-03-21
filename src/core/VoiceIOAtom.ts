@@ -79,12 +79,13 @@ export class VoiceIOAtom extends GhostAtomImpl {
     }
     if (this.isSpeaking) return;
     this.isSpeaking = true;
-    this.appendJournal(`TTS: Speaking: "${text.substring(0, 30)}..."`);
+    const safeText = text || '';
+    this.appendJournal(`TTS: Speaking: "${safeText.substring(0, 30)}..."`);
     this.bus.emit({ type: 'voice:speaking', source: this.id, payload: true });
 
     // Mock Piper WASM processing
     return new Promise((resolve) => {
-      const duration = Math.min(text.length * 50, 3000);
+      const duration = Math.min(safeText.length * 50, 3000);
       setTimeout(() => {
         this.isSpeaking = false;
         this.bus.emit({ type: 'voice:speaking', source: this.id, payload: false });

@@ -317,7 +317,11 @@ export class AIGateway extends GhostAtomImpl {
 
       const data = await response.json();
       this.metrics.trackExecution(Date.now() - start);
-      return data.choices[0].message.content;
+      const content = data.choices[0]?.message?.content;
+      if (typeof content !== 'string') {
+        throw new Error('Mistral API returned an empty or invalid response.');
+      }
+      return content;
     } catch (e: any) {
       clearTimeout(timeoutId);
       throw e;
@@ -392,7 +396,12 @@ export class AIGateway extends GhostAtomImpl {
         max_tokens: 512
       });
 
-      return `[WEBLLM T1] (${accel}) ${response.choices[0].message.content}`;
+      const content = response.choices[0]?.message?.content;
+      if (typeof content !== 'string') {
+        throw new Error('WebLLM returned an empty or invalid response.');
+      }
+
+      return `[WEBLLM T1] (${accel}) ${content}`;
     } catch (e) {
       this.appendJournal(`WebLLM call failed: ${e instanceof Error ? e.message : String(e)}`);
       throw new Error('WebLLM unavailable');

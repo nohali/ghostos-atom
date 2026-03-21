@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Command, Terminal, FileText, Settings, Eye, Activity, Zap, Heart, Milestone, Moon, Sliders, LogOut } from 'lucide-react';
+import { Search, Command, Terminal, FileText, Settings, Eye, Activity, Zap, Heart, Milestone, Moon, Sliders, LogOut, LayoutGrid, Trash2, Calculator, Calendar, CloudSun, Globe } from 'lucide-react';
 import { WindowManager } from '../core/WindowManager';
 import { GhostAtomRegistry } from '../core/GhostAtomRegistry';
 import { ReflexEngine } from '../core/ReflexEngine';
@@ -26,8 +26,15 @@ export const CommandPalette: React.FC<{ isOpen: boolean; onClose: () => void }> 
   const commands: CommandItem[] = [
     { id: 'open-notes', label: 'Ouvrir Notes', icon: <FileText size={16} />, category: 'Applications', action: () => windowManager.openApp('notes-app', 'Notes') },
     { id: 'open-mail', label: 'Ouvrir Mail', icon: <Terminal size={16} />, category: 'Applications', action: () => windowManager.openApp('mail-app', 'Mail') },
+    { id: 'open-finder', label: 'Ouvrir Finder', icon: <Search size={16} />, category: 'Applications', action: () => windowManager.openApp('finder-app', 'Finder') },
+    { id: 'open-trash', label: 'Ouvrir Corbeille', icon: <Trash2 size={16} />, category: 'Applications', action: () => windowManager.openApp('trash-app', 'Corbeille') },
+    { id: 'open-launchpad', label: 'Ouvrir Launchpad', icon: <LayoutGrid size={16} />, category: 'Applications', action: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F4' })) },
     { id: 'open-terminal', label: 'Ouvrir Terminal', icon: <Terminal size={16} />, category: 'Applications', action: () => windowManager.openApp('terminal-app', 'Terminal') },
     { id: 'open-settings', label: 'Ouvrir Paramètres', icon: <Settings size={16} />, category: 'Applications', action: () => windowManager.openApp('settings-app', 'Paramètres') },
+    { id: 'open-calculator', label: 'Ouvrir Calculette', icon: <Calculator size={16} />, category: 'Applications', action: () => windowManager.openApp('calculator-app', 'Calculette') },
+    { id: 'open-calendar', label: 'Ouvrir Calendrier', icon: <Calendar size={16} />, category: 'Applications', action: () => windowManager.openApp('calendar-app', 'Calendrier') },
+    { id: 'open-weather', label: 'Ouvrir Météo', icon: <CloudSun size={16} />, category: 'Applications', action: () => windowManager.openApp('weather-app', 'Météo') },
+    { id: 'open-browser', label: 'Ouvrir Navigateur', icon: <Globe size={16} />, category: 'Applications', action: () => windowManager.openApp('browser-app', 'Navigateur') },
     { id: 'open-observatory', label: 'Ouvrir Observatory', icon: <Eye size={16} />, category: 'Applications', action: () => windowManager.openApp('observatory-app', 'Observatory') },
     { id: 'open-roadmap', label: 'Ouvrir Roadmap', icon: <Milestone size={16} />, category: 'Applications', action: () => windowManager.openApp('roadmap-app', 'Roadmap') },
     { id: 'sys-purge', label: 'Optimisation Reflex (Purge)', icon: <Activity size={16} />, category: 'Système', action: () => ReflexEngine.getInstance().purge() },

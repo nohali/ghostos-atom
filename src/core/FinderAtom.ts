@@ -1,4 +1,5 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
+import { safeToLowerCase, safeIncludes } from '../utils/safeString';
 
 export interface FileEntry {
   name: string;
@@ -50,13 +51,13 @@ export class FinderAtom extends GhostAtomImpl {
   }
 
   public async search(query: string) {
-    const q = query.toLowerCase();
+    const q = safeToLowerCase(query);
     const results = this.files
-      .filter(f => f.name.toLowerCase().includes(q))
+      .filter(f => safeIncludes(safeToLowerCase(f.name), q))
       .map(f => {
         return {
           id: `file:${f.name}`,
-          title: f.name,
+          title: f.name || 'Untitled',
           excerpt: `${f.type === 'directory' ? 'Dossier' : 'Fichier'} - ${f.size || ''}`,
           category: 'file',
           score: 0.7,

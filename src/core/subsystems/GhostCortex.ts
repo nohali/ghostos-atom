@@ -52,7 +52,8 @@ export class GhostCortex {
 
     // 1. inputLength (0-3 points)
     if (typeof input === 'string') {
-      const len = input.length;
+      const safeInput = input || '';
+      const len = safeInput.length;
       if (len < 15) inputLengthScore = 0.5;
       else if (len < 50) inputLengthScore = 1.5;
       else if (len < 200) inputLengthScore = 2.5;

@@ -58,6 +58,7 @@ export class ExecuteStage extends GhostAtomImpl {
         }
       }
       
+      result = result || 'No response generated.';
       this.appendJournal(`[Execute] Execution successful. Result length: ${result.length} chars.`);
       
       const duration = Date.now() - start;

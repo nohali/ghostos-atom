@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, Command, Zap, Cloud, Cpu, Terminal, ArrowRight, Loader2, CheckCircle2, Circle, Info, FileText, Mail, Settings, Eye, Activity, Plus, Mic, MicOff, Volume2, History, Layout, Box, Milestone, Sliders, Moon, Trash2 } from 'lucide-react';
+import { Search, Command, Zap, Cloud, Cpu, Terminal, ArrowRight, Loader2, CheckCircle2, Circle, Info, FileText, Mail, Settings, Eye, Activity, Plus, Mic, MicOff, Volume2, History, Layout, Box, Milestone, Sliders, Moon, Trash2, LayoutGrid, Calculator, Calendar, CloudSun, Globe } from 'lucide-react';
 import { Pipeline } from '../core/Pipeline';
 import { SignalBus } from '../core/SignalBus';
 import { AIGateway } from '../core/AIGateway';
@@ -72,6 +72,12 @@ export const Spotlight: React.FC<SpotlightProps> = ({ isOpen, onClose }) => {
 
   const suggestions = [
     { id: 'term', icon: <Terminal size={16} />, label: "Open Terminal", category: "Applications", shortcut: "⌘T", onClick: () => windowManager.openApp('terminal-app', 'Terminal') },
+    { id: 'calc', icon: <Calculator size={16} />, label: "Open Calculator", category: "Applications", onClick: () => windowManager.openApp('calculator-app', 'Calculette') },
+    { id: 'calendar', icon: <Calendar size={16} />, label: "Open Calendar", category: "Applications", onClick: () => windowManager.openApp('calendar-app', 'Calendrier') },
+    { id: 'weather', icon: <CloudSun size={16} />, label: "Open Weather", category: "Applications", onClick: () => windowManager.openApp('weather-app', 'Météo') },
+    { id: 'browser', icon: <Globe size={16} />, label: "Open Browser", category: "Applications", onClick: () => windowManager.openApp('browser-app', 'Navigateur') },
+    { id: 'launchpad', icon: <LayoutGrid size={16} />, label: "Open Launchpad", category: "Applications", shortcut: "F4", onClick: () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F4' })) },
+    { id: 'trash', icon: <Trash2 size={16} />, label: "Open Trash", category: "Applications", shortcut: "⌘⌫", onClick: () => windowManager.openApp('trash-app', 'Corbeille') },
     { id: 'note', icon: <Plus size={16} />, label: "New Note", category: "Actions", shortcut: "⌘N", onClick: () => {
       notesService.createOrUpdateNoteByTitle('New Note');
       windowManager.openApp('notes-app', 'Notes');
@@ -104,7 +110,7 @@ export const Spotlight: React.FC<SpotlightProps> = ({ isOpen, onClose }) => {
                 r.category === 'note' ? <FileText size={16} /> : 
                 (r.category === 'app' ? <Box size={16} /> : <FileText size={16} />),
           label: r.title,
-          category: r.category.charAt(0).toUpperCase() + r.category.slice(1),
+          category: r.category ? (r.category.charAt(0).toUpperCase() + r.category.slice(1)) : 'Result',
           excerpt: r.excerpt,
           onClick: () => {
             if (r.id === 'sys:settings') windowManager.openApp('settings-app', 'Settings');

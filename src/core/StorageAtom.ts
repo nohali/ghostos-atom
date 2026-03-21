@@ -1,6 +1,7 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { GhostAtomRegistry } from './GhostAtomRegistry';
 import { createClient, Client } from '@libsql/client';
+import { localDB } from './LocalDB';
 
 export class StorageAtom extends GhostAtomImpl {
   private static instance: StorageAtom;
@@ -49,9 +50,13 @@ export class StorageAtom extends GhostAtomImpl {
     const snapshots = atoms.map(a => a.toSnapshot());
     const data = JSON.stringify(snapshots);
     
-    // Local save
-    localStorage.setItem(this.storageKey, data);
-    this.appendJournal(`Registry saved to local storage (${atoms.length} atoms)`);
+    // Local save to IndexedDB
+    try {
+      await localDB.keyval.put({ key: this.storageKey, value: data });
+      this.appendJournal(`Registry saved to IndexedDB (${atoms.length} atoms)`);
+    } catch (e) {
+      this.appendJournal(`IndexedDB Save Error: ${e}`);
+    }
 
     // Cloud sync if available
     if (this.client) {
@@ -69,15 +74,16 @@ export class StorageAtom extends GhostAtomImpl {
     }
   }
 
-  public load(): any[] {
-    const data = localStorage.getItem(this.storageKey);
-    if (!data) return [];
+  public async load(): Promise<any[]> {
     try {
-      const snapshots = JSON.parse(data);
-      this.appendJournal(`Registry loaded from local storage (${snapshots.length} atoms)`);
+      const record = await localDB.keyval.get(this.storageKey);
+      if (!record || !record.value) return [];
+      
+      const snapshots = JSON.parse(record.value);
+      this.appendJournal(`Registry loaded from IndexedDB (${snapshots.length} atoms)`);
       return snapshots;
     } catch (e) {
-      this.appendJournal('Error loading registry from local storage');
+      this.appendJournal('Error loading registry from IndexedDB');
       return [];
     }
   }

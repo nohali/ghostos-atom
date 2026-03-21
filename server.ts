@@ -69,13 +69,34 @@ async function startServer() {
     });
   }
 
+  // Rate Limiter for Auth (Phase 1)
+  const authRateLimit = new Map<string, { count: number; reset: number }>();
+  const AUTH_LIMIT = 10; // 10 requests
+  const AUTH_WINDOW = 60 * 1000; // per 1 minute
+
+  const rateLimiter = async (c: any, next: any) => {
+    const ip = c.req.header("x-forwarded-for") || "unknown";
+    const now = Date.now();
+    const record = authRateLimit.get(ip);
+
+    if (record && now < record.reset) {
+      if (record.count >= AUTH_LIMIT) {
+        return c.json({ message: "Trop de tentatives. Veuillez patienter." }, 429);
+      }
+      record.count++;
+    } else {
+      authRateLimit.set(ip, { count: 1, reset: now + AUTH_WINDOW });
+    }
+    await next();
+  };
+
   // API Routes
   app.get("/api/health", (c) => {
     return c.json({ status: "ok", version: "15.0-atomic", engine: "hono" });
   });
 
   // Authentication Routes
-  app.post("/api/auth/signup", async (c) => {
+  app.post("/api/auth/signup", rateLimiter, async (c) => {
     const { email, password, name } = await c.req.json();
     if (!email || !password || !name) {
       return c.json({ message: "Champs manquants" }, 400);
@@ -85,13 +106,10 @@ async function startServer() {
     const userId = generateId(15);
 
     try {
-      db.prepare("INSERT INTO user (id, email, password_hash, name, role) VALUES (?, ?, ?, ?, ?)").run(
-        userId,
-        email,
-        passwordHash,
-        name,
-        "user"
-      );
+      await db.execute({
+        sql: "INSERT INTO user (id, email, password_hash, name, role) VALUES (?, ?, ?, ?, ?)",
+        args: [userId, email, passwordHash, name, "user"]
+      });
 
       const session = await lucia.createSession(userId, {});
       const sessionCookie = lucia.createSessionCookie(session.id);
@@ -107,13 +125,18 @@ async function startServer() {
     }
   });
 
-  app.post("/api/auth/login", async (c) => {
+  app.post("/api/auth/login", rateLimiter, async (c) => {
     const { email, password } = await c.req.json();
     if (!email || !password) {
       return c.json({ message: "Champs manquants" }, 400);
     }
 
-    const user = db.prepare("SELECT * FROM user WHERE email = ?").get(email) as any;
+    const userResult = await db.execute({
+      sql: "SELECT * FROM user WHERE email = ?",
+      args: [email]
+    });
+    const user = userResult.rows[0] as any;
+    
     if (!user) {
       return c.json({ message: "Identifiants invalides" }, 400);
     }

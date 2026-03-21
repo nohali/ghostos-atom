@@ -25,7 +25,8 @@ export class StreamStage extends GhostAtomImpl {
     const start = Date.now();
     this.isExecuting = true;
     try {
-      this.appendJournal(`[Stream] Streaming result: ${result.substring(0, 20)}...`);
+      const safeResult = result || '';
+      this.appendJournal(`[Stream] Streaming result: ${safeResult.substring(0, 20)}...`);
       
       const bufferSize = this.genome?.genes['buffer_size']?.value || 16;
       const signalBus = SignalBus.getInstance();
@@ -35,12 +36,12 @@ export class StreamStage extends GhostAtomImpl {
       // Simulate streaming by emitting chunks
       const chunkSize = 5;
       let chunksCount = 0;
-      for (let i = 0; i < result.length; i += chunkSize) {
-        const chunk = result.substring(i, i + chunkSize);
+      for (let i = 0; i < safeResult.length; i += chunkSize) {
+        const chunk = safeResult.substring(i, i + chunkSize);
         signalBus.emit({ 
           type: 'pipeline:stream:chunk', 
           source: this.id, 
-          payload: { chunk, isLast: i + chunkSize >= result.length } 
+          payload: { chunk, isLast: i + chunkSize >= safeResult.length } 
         });
         chunksCount++;
         await new Promise(resolve => setTimeout(resolve, bufferSize));
@@ -51,7 +52,7 @@ export class StreamStage extends GhostAtomImpl {
       const duration = Date.now() - start;
       this.appendJournal(`[Stream] Completed in ${duration}ms`);
       this.metrics.trackExecution(duration);
-      return result;
+      return safeResult;
     } catch (e: any) {
       this.metrics.trackExecution(Date.now() - start, true);
       this.appendJournal(`[Stream] Error: ${e.message}`);

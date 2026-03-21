@@ -1,4 +1,5 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
+import { safeToLowerCase, safeIncludes } from '../utils/safeString';
 
 export interface Note {
   id: string;
@@ -91,17 +92,17 @@ export class NotesAtom extends GhostAtomImpl {
   }
 
   public async search(query: string) {
-    const q = query.toLowerCase();
+    const q = safeToLowerCase(query);
     const results = this.notes
-      .filter(n => n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
+      .filter(n => safeIncludes(safeToLowerCase(n.title), q) || safeIncludes(safeToLowerCase(n.content), q))
       .map(n => {
         let score = 0;
-        if (n.title.toLowerCase().includes(q)) score += 0.8;
-        if (n.content.toLowerCase().includes(q)) score += 0.5;
+        if (safeIncludes(safeToLowerCase(n.title), q)) score += 0.8;
+        if (safeIncludes(safeToLowerCase(n.content), q)) score += 0.5;
         
         // Excerpt logic
-        const content = n.content;
-        const index = content.toLowerCase().indexOf(q);
+        const content = n.content || '';
+        const index = safeToLowerCase(content).indexOf(q);
         let excerpt = '';
         if (index !== -1) {
           const start = Math.max(0, index - 20);
@@ -113,7 +114,7 @@ export class NotesAtom extends GhostAtomImpl {
 
         return {
           id: n.id,
-          title: n.title,
+          title: n.title || 'Untitled',
           excerpt,
           category: 'note',
           score,

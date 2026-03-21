@@ -3,8 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Window } from './Window';
 import { WindowManager, WindowState } from '../core/WindowManager';
 import { YamlAppRenderer } from './YamlAppRenderer';
-import { FileText, Mail, Terminal, Settings, Activity, Search, Command, Eye, Layout, LayoutGrid } from 'lucide-react';
-import { DesktopWidgets } from './DesktopWidgets';
+import { FileText, Mail, Terminal, Settings, Activity, Search, Command, Eye, Layout, ChevronRight, Trash2, Folder } from 'lucide-react';
 
 import { NotesApp } from './NotesApp';
 import { MailApp } from './MailApp';
@@ -12,13 +11,22 @@ import { TerminalApp } from './TerminalApp';
 import { SystemPreferences } from './SystemPreferences';
 import { Observatory } from './Observatory';
 import { RoadmapApp } from './RoadmapApp';
-import { Milestone } from 'lucide-react';
+import { FinderApp } from './FinderApp';
+import { TrashApp } from './TrashApp';
+import { CalculatorApp } from './CalculatorApp';
+import { CalendarApp } from './CalendarApp';
+import { WeatherApp } from './WeatherApp';
+import { BrowserApp } from './BrowserApp';
+import { Milestone, Calculator, Calendar, CloudSun, Globe } from 'lucide-react';
+import { TrashAtom } from '../core/TrashAtom';
 
 export const Desktop: React.FC = () => {
   const [windows, setWindows] = useState<WindowState[]>([]);
   const [showStageManager, setShowStageManager] = useState(true);
-  const [showWidgets, setShowWidgets] = useState(true);
   const [quickLookItem, setQuickLookItem] = useState<any>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number, y: number, type?: 'desktop' | 'icon', appId?: string, title?: string, customId?: string } | null>(null);
+  const [customIcons, setCustomIcons] = useState<{ id: string, label: string, type: 'folder' | 'file' }[]>([]);
+  const [selectedIcon, setSelectedIcon] = useState<string | null>(null);
   const windowManager = WindowManager.getInstance();
 
   useEffect(() => {
@@ -29,15 +37,25 @@ export const Desktop: React.FC = () => {
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !quickLookItem) {
-        // Find focused window or selected item
-        const activeWin = windowManager.getWindows().reverse().find(w => !w.isMinimized);
-        if (activeWin) {
+        if (selectedIcon) {
           e.preventDefault();
-          setQuickLookItem({
-            title: activeWin.title,
-            appId: activeWin.appId,
-            type: 'window'
-          });
+          const custom = customIcons.find(c => c.id === selectedIcon);
+          if (custom) {
+            setQuickLookItem({ title: custom.label, appId: custom.type === 'folder' ? 'finder-app' : 'notes-app', type: 'icon' });
+          } else {
+            setQuickLookItem({ title: selectedIcon, appId: selectedIcon, type: 'icon' });
+          }
+        } else {
+          // Find focused window
+          const activeWin = windowManager.getWindows().reverse().find(w => !w.isMinimized);
+          if (activeWin) {
+            e.preventDefault();
+            setQuickLookItem({
+              title: activeWin.title,
+              appId: activeWin.appId,
+              type: 'window'
+            });
+          }
         }
       } else if (e.code === 'Escape' || e.code === 'Space') {
         setQuickLookItem(null);
@@ -49,7 +67,7 @@ export const Desktop: React.FC = () => {
       unsubscribe();
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [quickLookItem]);
+  }, [quickLookItem, selectedIcon, customIcons]);
 
   const getIcon = (appId: string) => {
     switch (appId) {
@@ -59,6 +77,12 @@ export const Desktop: React.FC = () => {
       case 'settings-app': return <Settings size={16} />;
       case 'observatory-app': return <Eye size={16} />;
       case 'roadmap-app': return <Milestone size={16} />;
+      case 'finder-app': return <Search size={16} />;
+      case 'trash-app': return <Trash2 size={16} />;
+      case 'calculator-app': return <Calculator size={16} />;
+      case 'calendar-app': return <Calendar size={16} />;
+      case 'weather-app': return <CloudSun size={16} />;
+      case 'browser-app': return <Globe size={16} />;
       default: return <FileText size={16} />;
     }
   };
@@ -66,8 +90,23 @@ export const Desktop: React.FC = () => {
   const activeWindow = windows.find(w => !w.isMinimized && w.zIndex === Math.max(...windows.map(win => win.zIndex)));
   const otherWindows = windows.filter(w => w.id !== activeWindow?.id);
 
+  const handleContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, type: 'desktop' });
+  };
+
+  const handleIconContextMenu = (e: React.MouseEvent, appId: string, title: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setContextMenu({ x: e.clientX, y: e.clientY, type: 'icon', appId, title });
+  };
+
+  const closeContextMenu = () => {
+    if (contextMenu) setContextMenu(null);
+  };
+
   return (
-    <main className="flex-1 relative overflow-hidden flex">
+    <main className="flex-1 relative overflow-hidden flex" onContextMenu={handleContextMenu} onClick={closeContextMenu}>
       {/* Stage Manager Sidebar */}
       <AnimatePresence>
         {showStageManager && otherWindows.length > 0 && (
@@ -98,31 +137,30 @@ export const Desktop: React.FC = () => {
         )}
       </AnimatePresence>
 
-      <div className="flex-1 relative p-4">
+      <div className="flex-1 relative p-4" onClick={() => setSelectedIcon(null)}>
         {/* Desktop Icons */}
-        <div className="flex gap-8">
-          <div className="grid grid-flow-col grid-rows-6 gap-6 w-fit pointer-events-auto">
-            <DesktopIcon icon={<FileText />} label="Notes" onClick={() => windowManager.openApp('notes-app', 'Notes')} gradientClass="gradient-notes" />
-            <DesktopIcon icon={<Mail />} label="Mail" onClick={() => windowManager.openApp('mail-app', 'Mail')} gradientClass="gradient-mail" />
-            <DesktopIcon icon={<Terminal />} label="Terminal" onClick={() => windowManager.openApp('terminal-app', 'Terminal')} gradientClass="gradient-terminal" />
-            <DesktopIcon icon={<Settings />} label="Réglages" onClick={() => windowManager.openApp('settings-app', 'Réglages')} gradientClass="gradient-settings" />
-            <DesktopIcon icon={<Eye />} label="Observatory" onClick={() => windowManager.openApp('observatory-app', 'Observatory')} gradientClass="gradient-observatory" />
-            <DesktopIcon icon={<Milestone />} label="Roadmap" onClick={() => windowManager.openApp('roadmap-app', 'Roadmap')} gradientClass="gradient-roadmap" />
-          </div>
-
-          {/* macOS Sonoma/Sequoia Desktop Widgets */}
-          <AnimatePresence>
-            {showWidgets && windows.length === 0 && (
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="pointer-events-auto"
-              >
-                <DesktopWidgets />
-              </motion.div>
-            )}
-          </AnimatePresence>
+        <div className="grid grid-flow-col grid-rows-6 gap-6 w-fit pointer-events-auto">
+          <DesktopIcon icon={<FileText />} label="Notes" selected={selectedIcon === 'notes-app'} onSelect={() => setSelectedIcon('notes-app')} onClick={() => windowManager.openApp('notes-app', 'Notes')} onContextMenu={(e) => handleIconContextMenu(e, 'notes-app', 'Notes')} gradientClass="gradient-notes" />
+          <DesktopIcon icon={<Mail />} label="Mail" selected={selectedIcon === 'mail-app'} onSelect={() => setSelectedIcon('mail-app')} onClick={() => windowManager.openApp('mail-app', 'Mail')} onContextMenu={(e) => handleIconContextMenu(e, 'mail-app', 'Mail')} gradientClass="gradient-mail" />
+          <DesktopIcon icon={<Terminal />} label="Terminal" selected={selectedIcon === 'terminal-app'} onSelect={() => setSelectedIcon('terminal-app')} onClick={() => windowManager.openApp('terminal-app', 'Terminal')} onContextMenu={(e) => handleIconContextMenu(e, 'terminal-app', 'Terminal')} gradientClass="gradient-terminal" />
+          <DesktopIcon icon={<Settings />} label="Réglages" selected={selectedIcon === 'settings-app'} onSelect={() => setSelectedIcon('settings-app')} onClick={() => windowManager.openApp('settings-app', 'Réglages')} onContextMenu={(e) => handleIconContextMenu(e, 'settings-app', 'Réglages')} gradientClass="gradient-settings" />
+          <DesktopIcon icon={<Eye />} label="Observatory" selected={selectedIcon === 'observatory-app'} onSelect={() => setSelectedIcon('observatory-app')} onClick={() => windowManager.openApp('observatory-app', 'Observatory')} onContextMenu={(e) => handleIconContextMenu(e, 'observatory-app', 'Observatory')} gradientClass="gradient-observatory" />
+          <DesktopIcon icon={<Milestone />} label="Roadmap" selected={selectedIcon === 'roadmap-app'} onSelect={() => setSelectedIcon('roadmap-app')} onClick={() => windowManager.openApp('roadmap-app', 'Roadmap')} onContextMenu={(e) => handleIconContextMenu(e, 'roadmap-app', 'Roadmap')} gradientClass="gradient-roadmap" />
+          {customIcons.map(icon => (
+            <DesktopIcon 
+              key={icon.id} 
+              icon={icon.type === 'folder' ? <Folder className="text-blue-400" fill="currentColor" /> : <FileText />} 
+              label={icon.label} 
+              selected={selectedIcon === icon.id}
+              onSelect={() => setSelectedIcon(icon.id)}
+              onClick={() => windowManager.openApp('finder-app', icon.label)} 
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setContextMenu({ x: e.clientX, y: e.clientY, type: 'icon', customId: icon.id, title: icon.label });
+              }} 
+            />
+          ))}
         </div>
 
         {/* Windows Layer */}
@@ -159,6 +197,18 @@ export const Desktop: React.FC = () => {
                   <Observatory />
                 ) : win.appId === 'roadmap-app' ? (
                   <RoadmapApp />
+                ) : win.appId === 'finder-app' ? (
+                  <FinderApp />
+                ) : win.appId === 'trash-app' ? (
+                  <TrashApp />
+                ) : win.appId === 'calculator-app' ? (
+                  <CalculatorApp />
+                ) : win.appId === 'calendar-app' ? (
+                  <CalendarApp />
+                ) : win.appId === 'weather-app' ? (
+                  <WeatherApp />
+                ) : win.appId === 'browser-app' ? (
+                  <BrowserApp />
                 ) : (
                   <div className="p-8 flex flex-col items-center justify-center h-full text-[var(--text-muted)]">
                     <div className="w-16 h-16 rounded-2xl bg-[var(--text-primary)]/5 flex items-center justify-center mb-4">
@@ -204,17 +254,125 @@ export const Desktop: React.FC = () => {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Context Menu */}
+        <AnimatePresence>
+          {contextMenu && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: 0.1 }}
+              className="fixed z-[3000] w-56 glass-ultraThick border border-white/20 rounded-xl shadow-2xl py-1 overflow-hidden"
+              style={{ left: contextMenu.x, top: contextMenu.y }}
+            >
+              {contextMenu.type === 'icon' ? (
+                <>
+                  <ContextMenuItem label="Ouvrir" onClick={() => {
+                    if (contextMenu.appId && contextMenu.title) {
+                      windowManager.openApp(contextMenu.appId, contextMenu.title);
+                    }
+                  }} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Obtenir des informations" onClick={() => {}} />
+                  <ContextMenuItem label="Renommer" onClick={() => {}} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Dupliquer" onClick={() => {}} />
+                  <ContextMenuItem label="Créer un alias" onClick={() => {}} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Copier" onClick={() => {}} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <div 
+                    className="px-3 py-1 text-sm text-red-400 hover:bg-red-500 hover:text-white cursor-default flex justify-between items-center"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (contextMenu.customId) {
+                        const iconToRemove = customIcons.find(i => i.id === contextMenu.customId);
+                        if (iconToRemove) {
+                          TrashAtom.getInstance().addItem({
+                            name: iconToRemove.label,
+                            type: iconToRemove.type,
+                            size: '--',
+                            originalPath: `Desktop/${iconToRemove.label}`
+                          });
+                          setCustomIcons(prev => prev.filter(i => i.id !== contextMenu.customId));
+                        }
+                      } else if (contextMenu.appId && contextMenu.title) {
+                        TrashAtom.getInstance().addItem({
+                          name: contextMenu.title,
+                          type: 'app',
+                          size: '--',
+                          originalPath: `Desktop/${contextMenu.title}`
+                        });
+                      }
+                      setContextMenu(null);
+                    }}
+                  >
+                    Placer dans la corbeille
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ContextMenuItem label="Nouveau dossier" onClick={() => {
+                    const newId = Math.random().toString(36).substring(2, 9);
+                    setCustomIcons(prev => [...prev, { id: newId, label: `Nouveau dossier ${prev.length > 0 ? prev.length + 1 : ''}`.trim(), type: 'folder' }]);
+                    setContextMenu(null);
+                  }} />
+                  <ContextMenuItem label="Nouveau fichier" onClick={() => {
+                    const newId = Math.random().toString(36).substring(2, 9);
+                    setCustomIcons(prev => [...prev, { id: newId, label: `Nouveau fichier ${prev.length > 0 ? prev.length + 1 : ''}.txt`.trim(), type: 'file' }]);
+                    setContextMenu(null);
+                  }} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Obtenir des informations" onClick={() => {}} />
+                  <ContextMenuItem label="Modifier le fond d'écran..." onClick={() => windowManager.openApp('settings-app', 'Réglages')} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Vider la corbeille" onClick={() => windowManager.openApp('trash-app', 'Corbeille')} />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Utiliser les piles" onClick={() => {}} />
+                  <ContextMenuItem label="Trier par" onClick={() => {}} hasSubmenu />
+                  <div className="h-px bg-white/10 my-1 mx-2" />
+                  <ContextMenuItem label="Afficher les options de présentation" onClick={() => {}} />
+                </>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </main>
   );
 };
 
-const DesktopIcon: React.FC<{ icon: React.ReactNode; label: string; onClick: () => void; gradientClass?: string }> = ({ icon, label, onClick, gradientClass }) => (
+const ContextMenuItem: React.FC<{ label: string; onClick: () => void; hasSubmenu?: boolean }> = ({ label, onClick, hasSubmenu }) => (
+  <div 
+    className="px-3 py-1 text-sm text-[var(--text-primary)] hover:bg-[var(--ghost-blue)] hover:text-white cursor-default flex justify-between items-center"
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick();
+    }}
+  >
+    <span>{label}</span>
+    {hasSubmenu && <ChevronRight size={14} className="opacity-50" />}
+  </div>
+);
+
+const DesktopIcon: React.FC<{ icon: React.ReactNode; label: string; selected?: boolean; onSelect?: () => void; onClick: () => void; onContextMenu?: (e: React.MouseEvent) => void; gradientClass?: string }> = ({ icon, label, selected, onSelect, onClick, onContextMenu, gradientClass }) => (
   <motion.div 
     whileHover={{ scale: 1.05, y: -2 }}
     whileTap={{ scale: 0.95 }}
-    className="w-20 flex flex-col items-center gap-2 p-2 rounded-2xl cursor-pointer group transition-all"
-    onClick={onClick}
+    className={`w-20 flex flex-col items-center gap-2 p-2 rounded-2xl cursor-pointer group transition-all ${selected ? 'bg-white/10 ring-2 ring-white/20' : ''}`}
+    onClick={(e) => {
+      e.stopPropagation();
+      if (onSelect) onSelect();
+    }}
+    onDoubleClick={(e) => {
+      e.stopPropagation();
+      onClick();
+    }}
+    onContextMenu={(e) => {
+      if (onSelect) onSelect();
+      if (onContextMenu) onContextMenu(e);
+    }}
   >
     <div className={`w-14 h-14 rounded-[22%] flex items-center justify-center text-white icon-shadow shadow-2xl relative overflow-hidden ${gradientClass || 'bg-white/10'}`}>
       {/* Glass Overlay */}
@@ -223,6 +381,6 @@ const DesktopIcon: React.FC<{ icon: React.ReactNode; label: string; onClick: () 
         {React.cloneElement(icon as React.ReactElement<any>, { size: '100%', strokeWidth: 2 })}
       </div>
     </div>
-    <span className="text-[11px] font-bold text-white text-center drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] tracking-tight opacity-80 group-hover:opacity-100 transition-opacity">{label}</span>
+    <span className={`text-[11px] font-bold text-white text-center drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)] tracking-tight transition-opacity ${selected ? 'bg-[var(--ghost-blue)] px-1.5 rounded-md opacity-100' : 'opacity-80 group-hover:opacity-100'}`}>{label}</span>
   </motion.div>
 );

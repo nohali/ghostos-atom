@@ -1,6 +1,7 @@
 import { GhostAtomImpl } from './GhostAtomImpl';
 import { GhostAtomRegistry } from './GhostAtomRegistry';
 import { SearchResult } from '../types/atom';
+import { safeToLowerCase, safeIncludes } from '../utils/safeString';
 
 export class SearchService extends GhostAtomImpl {
   private static instance: SearchService;
@@ -70,7 +71,7 @@ export class SearchService extends GhostAtomImpl {
       { id: 'sys:clipboard', title: 'Presse-papier', excerpt: 'Voir l\'historique de vos copies récentes.', category: 'System', score: 0.5, metadata: { icon: 'Sliders' } },
       { id: 'sys:purge', title: 'Optimisation Reflex (Purge)', excerpt: 'Nettoyer les atomes éphémères pour stabiliser le système.', category: 'System', score: 0.45, metadata: { icon: 'Activity' } },
       { id: 'sys:clear-history', title: 'Effacer l\'historique', excerpt: 'Supprimer toutes vos recherches récentes.', category: 'Actions', score: 0.4, metadata: { icon: 'Trash2' } },
-    ].filter(r => r.title.toLowerCase().includes(query.toLowerCase()) || r.excerpt.toLowerCase().includes(query.toLowerCase()));
+    ].filter(r => safeIncludes(safeToLowerCase(r.title), safeToLowerCase(query)) || safeIncludes(safeToLowerCase(r.excerpt), safeToLowerCase(query)));
 
     allResults.push(...systemResults);
 
