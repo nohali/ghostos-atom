@@ -26,6 +26,7 @@
     "@tensorflow/tfjs-backend-webgpu": "^4.22.0",
     "@types/pino-http": "^5.8.4",
     "@types/react-window": "^1.8.8",
+    "@types/ws": "^8.18.1",
     "@vitejs/plugin-react": "^5.0.4",
     "ajv": "^8.18.0",
     "ajv-formats": "^3.0.1",
@@ -37,6 +38,7 @@
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "hono": "^4.12.8",
+    "html2canvas": "^1.4.1",
     "husky": "^9.1.7",
     "ioredis": "^5.10.1",
     "js-yaml": "^4.1.1",
@@ -53,6 +55,7 @@
     "react-dom": "^19.0.0",
     "react-window": "^1.8.10",
     "vite": "^6.2.0",
+    "ws": "^8.19.0",
     "zod": "^4.3.6"
   },
   "devDependencies": {
